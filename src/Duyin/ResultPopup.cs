@@ -123,14 +123,15 @@ internal sealed class ResultPopup : Form
         e.Graphics.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
     }
 
-    /// <summary>指定位置（通常はマウスカーソル）の近くに、画面からはみ出さないように表示する。</summary>
+    /// <summary>指定位置（通常はマウスカーソル）の右上に、画面からはみ出さないように表示する。</summary>
     public void ShowNear(Point point)
     {
+        // カーソルに被らないよう右上に出す。上に収まらなければカーソルの下に出す
         var area = Screen.FromPoint(point).WorkingArea;
         int x = point.X + 8;
-        int y = point.Y + 16;
+        int y = point.Y - Height - 8;
         if (x + Width > area.Right) x = Math.Max(area.Left, area.Right - Width);
-        if (y + Height > area.Bottom) y = Math.Max(area.Top, point.Y - Height - 4);
+        if (y < area.Top) y = Math.Min(point.Y + SystemInformation.CursorSize.Height, area.Bottom - Height);
         Location = new Point(x, y);
         Show();
         Activate();
