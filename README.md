@@ -4,16 +4,16 @@
 
 ## 使い方
 
-1. `Duyin.exe` を起動すると、タスクトレイに「注」アイコンが表示されます。
+1. `Duyin.exe` を起動すると、タスクトレイに「讀」アイコンが表示されます（Duyin＝讀音）。
 2. 任意のアプリで漢字を選択し、**Ctrl+C を 2 回すばやく**（500 ms 以内）押します。
 3. マウスカーソルの近くに、注音だけの小さなポップアップが表示されます。
    - Esc、またはポップアップの外をクリックすると閉じます。
    - ポップアップ内の文字は選択してコピーできます（Ctrl+A で全選択）。
 
-トレイアイコンの右クリックメニューで、一時的な無効化・Windows 起動時の自動実行（スタートアップ登録）・辞書ファイルの選択・終了ができます。
+トレイアイコンの右クリックメニューで、一時的な無効化・Windows 起動時の自動実行（スタートアップ登録）・辞書ファイルの選択・設定ファイルの編集と再読み込み・終了ができます。
 スタートアップ登録は `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` に `Duyin` という値で登録します。
 
-ポップアップのフォントは標楷體（DFKai-SB）です。インストールされていない場合は Microsoft JhengHei UI で表示します。
+ポップアップのフォントは標楷體（DFKai-SB）です。インストールされていない場合は Microsoft JhengHei UI で表示します（設定で変更可）。
 
 ## 変換ルール
 
@@ -32,7 +32,7 @@
   | 四聲 ˋ | 紫 |
   | 輕聲 ˙ | 灰 |
 
-  色は `src/Duyin/ToneColors.cs` で変更できます。
+  色は設定ファイルで変更できます。
 
 ## 辞書データの準備
 
@@ -47,8 +47,41 @@
 - `Duyin.exe` と同じフォルダ、またはその下の `dict` フォルダ
 - リポジトリの `dict` フォルダ（ビルド時に出力先へコピーされます）
 
-見つからない場合は起動時にファイル選択ダイアログを表示します。選択したパスは
-`%LOCALAPPDATA%\Duyin\dictionary-path.txt` に保存されます。
+見つからない場合は起動時にファイル選択ダイアログを表示します。選択したパスは設定ファイルの `dictionaryPath` に保存されます。
+
+## 設定ファイル
+
+`%LOCALAPPDATA%\Duyin\settings.json` です。初回起動時に既定値で作成されます。
+トレイメニューの「設定ファイルを開く」で編集し、「設定を再読み込み」で反映します（再起動は不要）。
+値が不正な場合は既定値を使います。JSON として読めない場合は警告を出し、既定の設定で動作します（そのファイルは上書きしません）。
+
+```jsonc
+{
+  "dictionaryPath": null,          // 辞書ファイルのパス。null なら Duyin.exe のフォルダから自動検出
+  "enabled": true,                 // Ctrl+C 2 回押しの検出を有効にするか（メニューの「有効」と連動）
+  "doublePressIntervalMs": 500,    // 2 回押しとみなす間隔（ミリ秒）
+  "clipboardWaitMs": 600,          // 2 回目のコピーでクリップボードが更新されるのを待つ最大時間（ミリ秒）
+  "maxInputLength": 2000,          // 変換する最大文字数
+  "candidates": {                  // 候補が複数あるときの併記の書式
+    "open": "（", "separator": "／", "close": "）"
+  },
+  "popup": {
+    "fonts": ["DFKai-SB", "Microsoft JhengHei UI"],  // 先頭から順にインストール済みのものを使用
+    "fontSize": 14,
+    "maxWidth": 560,               // 本文の最大幅（px）。超えると折り返し
+    "maxHeight": 320,              // 本文の最大高さ（px）。超えるとスクロール
+    "padding": 4,
+    "backColor": "#FFFFFF",
+    "borderColor": "#BDBDBD"
+  },
+  "toneColors": {                  // 声調ごとの色（#RRGGBB または色名）
+    "first": "#D32F2F", "second": "#2E7D32", "third": "#1565C0",
+    "fourth": "#7B1FA2", "neutral": "#757575", "other": "#212121"
+  }
+}
+```
+
+スタートアップ登録はレジストリで管理するため、設定ファイルには含みません。
 
 ## ビルド
 
@@ -79,6 +112,7 @@ DUYIN_DICT=path/to/dict_concised_2014_20260929.zip dotnet test
 | `src/Duyin/DoubleCopyDetector.cs` | 低レベルキーボードフックによる Ctrl+C 2 回押しの検出 |
 | `src/Duyin/TrayContext.cs` | タスクトレイ常駐・クリップボード読み取り |
 | `src/Duyin/ResultPopup.cs` | 結果のポップアップ表示 |
+| `src/Duyin/AppSettings.cs` | 設定ファイルの読み書き |
 
 ## 辞書の出典
 

@@ -8,13 +8,15 @@ public sealed record Segment(string Text, IReadOnlyList<string> Readings)
     public bool IsKnown => Readings.Count > 0;
 }
 
+/// <summary>候補が複数あるときの併記の書式（例:「（ㄔㄤˊ／ㄓㄤˇ）」）。</summary>
+public sealed record CandidateFormat(string Open = "（", string Separator = "／", string Close = "）")
+{
+    public static CandidateFormat Default { get; } = new();
+}
+
 /// <summary>最長一致で文字列を分割し、注音に変換する。</summary>
 public sealed class ZhuyinConverter(ZhuyinDictionary dictionary)
 {
-    /// <summary>候補が複数あるときの区切り。</summary>
-    public const string CandidateSeparator = "／";
-    public const string CandidateOpen = "（";
-    public const string CandidateClose = "）";
 
     /// <summary>前方最長一致で分割する。辞書にない連続部分は 1 つの区間にまとめる。</summary>
     public IReadOnlyList<Segment> Segment(string text)
@@ -67,16 +69,18 @@ public sealed class ZhuyinConverter(ZhuyinDictionary dictionary)
     /// 辞書にある語同士の間は全角スペースで区切り、候補が複数ある語は「（Ａ／Ｂ）」と併記する。
     /// 辞書にない部分（句読点、かな、英数字など）はそのまま出力する。
     /// </summary>
-    public string Convert(string text) => Format(Segment(text));
+    public string Convert(string text, CandidateFormat? format = null) => Format(Segment(text), format);
 
-    public static string Format(IReadOnlyList<Segment> segments) =>
-        string.Concat(ToRuns(segments).Select(r => r.Text));
+    public static string Format(IReadOnlyList<Segment> segments, CandidateFormat? format = null) =>
+        string.Concat(ToRuns(segments, format).Select(r => r.Text));
 
     /// <summary>声調で色分けするための断片列に変換する。連結すると <see cref="Format"/> と同じ文字列になる。</summary>
-    public IReadOnlyList<TextRun> ConvertToRuns(string text) => ToRuns(Segment(text));
+    public IReadOnlyList<TextRun> ConvertToRuns(string text, CandidateFormat? format = null) =>
+        ToRuns(Segment(text), format);
 
-    public static IReadOnlyList<TextRun> ToRuns(IReadOnlyList<Segment> segments)
+    public static IReadOnlyList<TextRun> ToRuns(IReadOnlyList<Segment> segments, CandidateFormat? format = null)
     {
+        format ??= CandidateFormat.Default;
         var runs = new List<TextRun>();
         Segment? prev = null;
         foreach (var seg in segments)
@@ -90,13 +94,13 @@ public sealed class ZhuyinConverter(ZhuyinDictionary dictionary)
                 }
                 else
                 {
-                    runs.Add(new TextRun(CandidateOpen, null));
+                    runs.Add(new TextRun(format.Open, null));
                     for (int i = 0; i < seg.Readings.Count; i++)
                     {
-                        if (i > 0) runs.Add(new TextRun(CandidateSeparator, null));
+                        if (i > 0) runs.Add(new TextRun(format.Separator, null));
                         runs.AddRange(ZhuyinToneHelper.SplitReading(seg.Readings[i]));
                     }
-                    runs.Add(new TextRun(CandidateClose, null));
+                    runs.Add(new TextRun(format.Close, null));
                 }
             }
             else

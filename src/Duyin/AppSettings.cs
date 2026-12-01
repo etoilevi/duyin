@@ -1,0 +1,158 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Duyin.Core;
+
+namespace Duyin;
+
+/// <summary>
+/// 設定ファイル（%LOCALAPPDATA%\Duyin\settings.json）。
+/// ファイルがなければ既定値で作成する。トレイメニューの「設定を再読み込み」で反映できる。
+/// </summary>
+internal sealed class AppSettings
+{
+    public static readonly string Directory =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Duyin");
+
+    public static readonly string FilePath = Path.Combine(Directory, "settings.json");
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // 漢字・注音をエスケープせずに書く
+    };
+
+    /// <summary>辞書ファイル（xlsx / zip）のパス。null なら Duyin.exe のフォルダから自動検出する。</summary>
+    public string? DictionaryPath { get; set; }
+
+    /// <summary>Ctrl+C 2 回押しの検出を有効にするか（トレイメニューの「有効」）。</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Ctrl+C 2 回押しとみなす間隔（ミリ秒）。</summary>
+    public int DoublePressIntervalMs { get; set; } = 500;
+
+    /// <summary>2 回目のコピーでクリップボードが更新されるのを待つ最大時間（ミリ秒）。</summary>
+    public int ClipboardWaitMs { get; set; } = 600;
+
+    /// <summary>変換する最大文字数。これを超える部分は切り捨てる。</summary>
+    public int MaxInputLength { get; set; } = 2000;
+
+    public CandidateSettings Candidates { get; set; } = new();
+    public PopupSettings Popup { get; set; } = new();
+    public ToneColorSettings ToneColors { get; set; } = new();
+
+    /// <summary>読み込みに失敗した場合は false（壊れたファイルを上書きしないため）。</summary>
+    [JsonIgnore]
+    public bool CanSave { get; private set; } = true;
+
+    public sealed class CandidateSettings
+    {
+        public string Open { get; set; } = "（";
+        public string Separator { get; set; } = "／";
+        public string Close { get; set; } = "）";
+
+        public CandidateFormat ToFormat() => new(Open ?? "", Separator ?? "", Close ?? "");
+    }
+
+    public sealed class PopupSettings
+    {
+        /// <summary>使用するフォント。先頭から順にインストールされているものを使う。</summary>
+        public string[] Fonts { get; set; } = ["DFKai-SB", "Microsoft JhengHei UI"];
+        public float FontSize { get; set; } = 14f;
+        public int MaxWidth { get; set; } = 560;
+        public int MaxHeight { get; set; } = 320;
+        public int Padding { get; set; } = 4;
+        public string BackColor { get; set; } = "#FFFFFF";
+        public string BorderColor { get; set; } = "#BDBDBD";
+    }
+
+    public sealed class ToneColorSettings
+    {
+        public string First { get; set; } = "#D32F2F";   // 一聲: 赤
+        public string Second { get; set; } = "#2E7D32";  // 二聲: 緑
+        public string Third { get; set; } = "#1565C0";   // 三聲: 青
+        public string Fourth { get; set; } = "#7B1FA2";  // 四聲: 紫
+        public string Neutral { get; set; } = "#757575"; // 輕聲: 灰
+        public string Other { get; set; } = "#212121";   // 注音以外（区切り・括弧・原文）
+    }
+
+    /// <summary>設定を読み込む。ファイルがなければ既定値で作成する。</summary>
+    public static AppSettings Load()
+    {
+        if (!File.Exists(FilePath))
+        {
+            var defaults = new AppSettings();
+            defaults.Save();
+            return defaults;
+        }
+
+        try
+        {
+            var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), JsonOptions)
+                           ?? new AppSettings();
+            settings.Normalize();
+            return settings;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            MessageBox.Show($"設定ファイルを読み込めなかったため、既定の設定で動作します。\n\n{FilePath}\n\n{ex.Message}",
+                "Duyin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return new AppSettings { CanSave = false };
+        }
+    }
+
+    public void Save()
+    {
+        if (!CanSave) return;
+        try
+        {
+            System.IO.Directory.CreateDirectory(Directory);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 保存できなくても動作は続ける
+        }
+    }
+
+    /// <summary>欠けている値や範囲外の値を補正する。</summary>
+    private void Normalize()
+    {
+        if (string.IsNullOrWhiteSpace(DictionaryPath)) DictionaryPath = null;
+        DoublePressIntervalMs = Math.Clamp(DoublePressIntervalMs, 100, 3000);
+        ClipboardWaitMs = Math.Clamp(ClipboardWaitMs, 0, 5000);
+        MaxInputLength = Math.Clamp(MaxInputLength, 1, 100_000);
+
+        Candidates ??= new();
+        Popup ??= new();
+        ToneColors ??= new();
+
+        var defaultPopup = new PopupSettings();
+        if (Popup.Fonts is not { Length: > 0 }) Popup.Fonts = defaultPopup.Fonts;
+        if (Popup.FontSize is < 6f or > 72f) Popup.FontSize = defaultPopup.FontSize;
+        Popup.MaxWidth = Math.Clamp(Popup.MaxWidth, 100, 4000);
+        Popup.MaxHeight = Math.Clamp(Popup.MaxHeight, 30, 4000);
+        Popup.Padding = Math.Clamp(Popup.Padding, 0, 50);
+    }
+
+    /// <summary>"#RRGGBB" や色名を Color に変換する。不正な値なら既定色を使う。</summary>
+    public static Color ParseColor(string? value, string fallback)
+    {
+        foreach (string? candidate in new[] { value, fallback })
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            try
+            {
+                var c = ColorTranslator.FromHtml(candidate.Trim());
+                if (!c.IsEmpty) return c;
+            }
+            catch (Exception ex) when (ex is ArgumentException or FormatException)
+            {
+            }
+        }
+        return Color.Black;
+    }
+}

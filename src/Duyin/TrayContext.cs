@@ -9,8 +9,7 @@ namespace Duyin;
 /// <summary>タスクトレイに常駐し、Ctrl+C 2 回押しで選択文字列の注音を表示する。</summary>
 internal sealed class TrayContext : ApplicationContext
 {
-    private const int MaxInputLength = 2000;
-    private const int ClipboardWaitMs = 600;
+    private static readonly Color IconBackColor = Color.FromArgb(0x15, 0x65, 0xC0);
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _enabledItem;
@@ -18,22 +17,34 @@ internal sealed class TrayContext : ApplicationContext
     private readonly nint _hIcon;
     private readonly Icon _icon;
 
+    private AppSettings _settings;
     private ZhuyinConverter? _converter;
+    private string? _loadedDictionaryPath;
     private bool _loading;
     private bool _busy;
     private ResultPopup? _popup;
 
     public TrayContext()
     {
+        _settings = AppSettings.Load();
         (_icon, _hIcon) = CreateTrayIcon();
 
-        _enabledItem = new ToolStripMenuItem("有効(&E)") { Checked = true, CheckOnClick = true };
+        _enabledItem = new ToolStripMenuItem("有効(&E)") { Checked = _settings.Enabled, CheckOnClick = true };
+        _enabledItem.CheckedChanged += (_, _) =>
+        {
+            if (_settings.Enabled == _enabledItem.Checked) return;
+            _settings.Enabled = _enabledItem.Checked;
+            _settings.Save();
+        };
         var menu = new ContextMenuStrip();
         menu.Items.Add(_enabledItem);
         menu.Items.Add(CreateStartupMenuItem());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("辞書ファイルを選択(&D)...", null, (_, _) => SelectDictionaryFile());
         menu.Items.Add("辞書のダウンロードページを開く(&W)", null, (_, _) => OpenDownloadPage());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("設定ファイルを開く(&O)", null, (_, _) => OpenSettingsFile());
+        menu.Items.Add("設定を再読み込み(&R)", null, (_, _) => ReloadSettings());
         menu.Items.Add("このアプリについて(&A)", null, (_, _) => ShowAbout());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("終了(&X)", null, (_, _) => ExitThread());
@@ -46,10 +57,10 @@ internal sealed class TrayContext : ApplicationContext
             Visible = true,
         };
 
-        _detector = new DoubleCopyDetector();
+        _detector = new DoubleCopyDetector { IntervalMs = _settings.DoublePressIntervalMs };
         _detector.DoubleCopy += OnDoubleCopy;
 
-        string? path = DictionaryLocator.Find();
+        string? path = DictionaryLocator.Find(_settings.DictionaryPath);
         if (path != null) StartLoading(path);
         else SynchronizationContext.Current?.Post(_ => PromptForDictionary(), null); // メッセージループ開始後に表示
     }
@@ -83,12 +94,43 @@ internal sealed class TrayContext : ApplicationContext
         return item;
     }
 
+    // ---- 設定 ----
+
+    private static void OpenSettingsFile()
+    {
+        if (!File.Exists(AppSettings.FilePath)) new AppSettings().Save();
+        try
+        {
+            Process.Start(new ProcessStartInfo(AppSettings.FilePath) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // .json に関連付けがなければメモ帳で開く
+            Process.Start(new ProcessStartInfo("notepad.exe", $"\"{AppSettings.FilePath}\"") { UseShellExecute = true });
+        }
+    }
+
+    private void ReloadSettings()
+    {
+        _settings = AppSettings.Load();
+        _detector.IntervalMs = _settings.DoublePressIntervalMs;
+        _enabledItem.Checked = _settings.Enabled;
+
+        string? path = DictionaryLocator.Find(_settings.DictionaryPath);
+        if (path != null && !string.Equals(path, _loadedDictionaryPath, StringComparison.OrdinalIgnoreCase))
+        {
+            StartLoading(path);
+        }
+        _notifyIcon.ShowBalloonTip(2000, "Duyin", "設定を再読み込みしました。", ToolTipIcon.Info);
+    }
+
     private void SetStatus(string status) =>
         _notifyIcon.Text = Truncate($"Duyin - {status}", 127);
 
     // ---- 辞書 ----
 
-    private async void StartLoading(string path)
+    /// <param name="saveToSettings">読み込めたら設定ファイルの dictionaryPath に保存する（ファイル選択時）。</param>
+    private async void StartLoading(string path, bool saveToSettings = false)
     {
         if (_loading) return;
         _loading = true;
@@ -97,7 +139,12 @@ internal sealed class TrayContext : ApplicationContext
         {
             var dict = await Task.Run(() => ConcisedDictionaryLoader.LoadFile(path));
             _converter = new ZhuyinConverter(dict);
-            DictionaryLocator.Save(path);
+            _loadedDictionaryPath = path;
+            if (saveToSettings)
+            {
+                _settings.DictionaryPath = path;
+                _settings.Save();
+            }
             SetStatus($"Ctrl+C 2回で注音表示（{dict.Count:N0}語）");
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
@@ -139,7 +186,7 @@ internal sealed class TrayContext : ApplicationContext
             Title = "國語辭典簡編本のデータを選択",
             Filter = "國語辭典簡編本 (*.zip;*.xlsx)|*.zip;*.xlsx|すべてのファイル (*.*)|*.*",
         };
-        if (dialog.ShowDialog() == DialogResult.OK) StartLoading(dialog.FileName);
+        if (dialog.ShowDialog() == DialogResult.OK) StartLoading(dialog.FileName, saveToSettings: true);
     }
 
     private static void OpenDownloadPage() => OpenUrl(ConcisedDictionaryLoader.DownloadPageUrl);
@@ -176,7 +223,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             // 2 回目のコピーでクリップボードが更新されるのを待つ（更新されなくても 1 回目の内容で処理する）
             var sw = Stopwatch.StartNew();
-            while (NativeMethods.GetClipboardSequenceNumber() == sequenceBeforeCopy && sw.ElapsedMilliseconds < ClipboardWaitMs)
+            while (NativeMethods.GetClipboardSequenceNumber() == sequenceBeforeCopy && sw.ElapsedMilliseconds < _settings.ClipboardWaitMs)
             {
                 await Task.Delay(30);
             }
@@ -184,7 +231,7 @@ internal sealed class TrayContext : ApplicationContext
             string? text = await ReadClipboardTextAsync();
             if (string.IsNullOrWhiteSpace(text)) return;
             text = text.Trim();
-            if (text.Length > MaxInputLength) text = text[..MaxInputLength];
+            if (text.Length > _settings.MaxInputLength) text = text[.._settings.MaxInputLength];
 
             if (_converter == null)
             {
@@ -197,7 +244,7 @@ internal sealed class TrayContext : ApplicationContext
             var segments = _converter.Segment(text);
             if (!segments.Any(s => s.IsKnown)) return; // 漢字を含まない選択（英文など）は無視
 
-            ShowPopup(ZhuyinConverter.ToRuns(segments));
+            ShowPopup(ZhuyinConverter.ToRuns(segments, _settings.Candidates.ToFormat()));
         }
         finally
         {
@@ -224,7 +271,7 @@ internal sealed class TrayContext : ApplicationContext
     private void ShowPopup(IReadOnlyList<TextRun> runs)
     {
         if (_popup is { IsDisposed: false }) _popup.Close();
-        _popup = new ResultPopup(runs);
+        _popup = new ResultPopup(runs, _settings.Popup, ToneColors.FromSettings(_settings.ToneColors));
         _popup.FormClosed += (s, _) =>
         {
             // モードレスのフォームは Close で破棄される
@@ -246,10 +293,10 @@ internal sealed class TrayContext : ApplicationContext
         base.ExitThreadCore();
     }
 
-    /// <summary>トレイ用アイコン（青地に白で「注」）を描画する。</summary>
+    /// <summary>トレイ用アイコン（青地に白で「讀」）を描画する。表示倍率に合わせた大きさで作る。</summary>
     private static (Icon Icon, nint Handle) CreateTrayIcon()
     {
-        const int size = 32;
+        int size = Math.Max(16, SystemInformation.SmallIconSize.Width);
         using var bmp = new Bitmap(size, size);
         using (var g = Graphics.FromImage(bmp))
         {
@@ -257,17 +304,23 @@ internal sealed class TrayContext : ApplicationContext
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.Clear(Color.Transparent);
             using var path = new GraphicsPath();
-            const int r = 8;
+            int r = Math.Max(2, size / 5);
+            int last = size - 1;
             path.AddArc(0, 0, r * 2, r * 2, 180, 90);
-            path.AddArc(size - r * 2 - 1, 0, r * 2, r * 2, 270, 90);
-            path.AddArc(size - r * 2 - 1, size - r * 2 - 1, r * 2, r * 2, 0, 90);
-            path.AddArc(0, size - r * 2 - 1, r * 2, r * 2, 90, 90);
+            path.AddArc(last - r * 2, 0, r * 2, r * 2, 270, 90);
+            path.AddArc(last - r * 2, last - r * 2, r * 2, r * 2, 0, 90);
+            path.AddArc(0, last - r * 2, r * 2, r * 2, 90, 90);
             path.CloseFigure();
-            using var bg = new SolidBrush(ToneColors.Third);
+            using var bg = new SolidBrush(IconBackColor);
             g.FillPath(bg, path);
-            using var font = new Font("Microsoft JhengHei UI", 18f, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString("注", font, Brushes.White, new RectangleF(0, 1, size, size), sf);
+            // 画数の多い字なので枠いっぱいに描く
+            using var font = new Font("Microsoft JhengHei UI", size * 0.82f, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var sf = new StringFormat(StringFormat.GenericTypographic)
+            {
+                Alignment = StringAlignment.Center,
+                LineAlignment = StringAlignment.Center,
+            };
+            g.DrawString("讀", font, Brushes.White, new RectangleF(0, size * 0.04f, size, size), sf);
         }
         nint h = bmp.GetHicon();
         return (Icon.FromHandle(h), h);

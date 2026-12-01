@@ -2,17 +2,22 @@ using Duyin.Core;
 
 namespace Duyin;
 
-/// <summary>声調ごとの表示色（白背景で読みやすい濃さにしている）。</summary>
-internal static class ToneColors
+/// <summary>声調ごとの表示色。設定ファイルの toneColors から作る。</summary>
+internal sealed record ToneColors(Color First, Color Second, Color Third, Color Fourth, Color Neutral, Color Other)
 {
-    public static readonly Color First = Color.FromArgb(0xD3, 0x2F, 0x2F);   // 一聲: 赤
-    public static readonly Color Second = Color.FromArgb(0x2E, 0x7D, 0x32);  // 二聲: 緑
-    public static readonly Color Third = Color.FromArgb(0x15, 0x65, 0xC0);   // 三聲: 青
-    public static readonly Color Fourth = Color.FromArgb(0x7B, 0x1F, 0xA2);  // 四聲: 紫
-    public static readonly Color Neutral = Color.FromArgb(0x75, 0x75, 0x75); // 輕聲: 灰
-    public static readonly Color Other = Color.FromArgb(0x21, 0x21, 0x21);   // 注音以外
+    public static ToneColors FromSettings(AppSettings.ToneColorSettings s)
+    {
+        var d = new AppSettings.ToneColorSettings();
+        return new(
+            AppSettings.ParseColor(s.First, d.First),
+            AppSettings.ParseColor(s.Second, d.Second),
+            AppSettings.ParseColor(s.Third, d.Third),
+            AppSettings.ParseColor(s.Fourth, d.Fourth),
+            AppSettings.ParseColor(s.Neutral, d.Neutral),
+            AppSettings.ParseColor(s.Other, d.Other));
+    }
 
-    public static Color For(ZhuyinTone? tone) => tone switch
+    public Color For(ZhuyinTone? tone) => tone switch
     {
         ZhuyinTone.First => First,
         ZhuyinTone.Second => Second,

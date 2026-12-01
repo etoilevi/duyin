@@ -8,36 +8,38 @@ namespace Duyin;
 /// </summary>
 internal sealed class ResultPopup : Form
 {
-    private const int MaxTextWidth = 560;
-    private const int MaxTextHeight = 320;
-    private const int Inset = 4;
     private const int CS_DROPSHADOW = 0x00020000;
     private const int VK_LBUTTON = 0x01;
     private const int VK_RBUTTON = 0x02;
 
-    private static readonly Color BorderColor = Color.FromArgb(0xBD, 0xBD, 0xBD);
-
     private readonly RichTextBox _text;
     private readonly Font _font;
     private readonly System.Windows.Forms.Timer _outsideClickTimer;
+    private readonly Color _borderColor;
 
-    public ResultPopup(IReadOnlyList<TextRun> runs)
+    public ResultPopup(IReadOnlyList<TextRun> runs, AppSettings.PopupSettings settings, ToneColors colors)
     {
+        var defaults = new AppSettings.PopupSettings();
+        var backColor = AppSettings.ParseColor(settings.BackColor, defaults.BackColor);
+        _borderColor = AppSettings.ParseColor(settings.BorderColor, defaults.BorderColor);
+        int maxTextWidth = settings.MaxWidth;
+        int maxTextHeight = settings.MaxHeight;
+
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
         KeyPreview = true;
-        BackColor = SystemColors.Window;
-        Padding = new Padding(1 + Inset); // 1px は枠線
+        BackColor = backColor;
+        Padding = new Padding(1 + settings.Padding); // 1px は枠線
 
-        _font = CreateFont(14f);
+        _font = CreateFont(settings.Fonts, settings.FontSize);
         _text = new RichTextBox
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
             BorderStyle = BorderStyle.None,
-            BackColor = SystemColors.Window,
+            BackColor = backColor,
             Font = _font,
             DetectUrls = false,
             WordWrap = true,
@@ -48,7 +50,7 @@ internal sealed class ResultPopup : Form
         {
             _text.SelectionStart = _text.TextLength;
             _text.SelectionLength = 0;
-            _text.SelectionColor = ToneColors.For(run.Tone);
+            _text.SelectionColor = colors.For(run.Tone);
             _text.AppendText(run.Text);
         }
         _text.SelectionStart = 0;
@@ -57,14 +59,14 @@ internal sealed class ResultPopup : Form
         // 本文がちょうど収まる大きさにする（長い場合は折り返し、さらに長ければスクロール）
         string plain = string.Concat(runs.Select(r => r.Text));
         var flags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding;
-        var measured = TextRenderer.MeasureText(plain, _font, new Size(MaxTextWidth, 0), flags);
-        int width = Math.Min(measured.Width + 6, MaxTextWidth);
+        var measured = TextRenderer.MeasureText(plain, _font, new Size(maxTextWidth, 0), flags);
+        int width = Math.Min(measured.Width + 6, maxTextWidth);
         int height = measured.Height + 4;
-        if (height > MaxTextHeight)
+        if (height > maxTextHeight)
         {
-            height = MaxTextHeight;
+            height = maxTextHeight;
             _text.ScrollBars = RichTextBoxScrollBars.Vertical;
-            width = Math.Min(width + SystemInformation.VerticalScrollBarWidth, MaxTextWidth + SystemInformation.VerticalScrollBarWidth);
+            width = Math.Min(width + SystemInformation.VerticalScrollBarWidth, maxTextWidth + SystemInformation.VerticalScrollBarWidth);
         }
         ClientSize = new Size(width + Padding.Horizontal, height + Padding.Vertical);
 
@@ -90,14 +92,15 @@ internal sealed class ResultPopup : Form
         };
     }
 
-    /// <summary>標楷體（DFKai-SB）を使う。未インストールなら Microsoft JhengHei UI にする。</summary>
-    private static Font CreateFont(float size)
+    /// <summary>候補のうち最初にインストールされているフォントを使う。どれもなければ既定のフォント。</summary>
+    private static Font CreateFont(IEnumerable<string> names, float size)
     {
-        foreach (string name in new[] { "DFKai-SB", "標楷體", "Microsoft JhengHei UI" })
+        foreach (string name in names)
         {
-            var font = new Font(name, size);
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            var font = new Font(name.Trim(), size);
             // 存在しないフォント名は既定のフォントに置き換えられるので、実際の名前で判定する
-            if (string.Equals(font.Name, name, StringComparison.OrdinalIgnoreCase)) return font;
+            if (string.Equals(font.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)) return font;
             font.Dispose();
         }
         return new Font(FontFamily.GenericSansSerif, size);
@@ -116,7 +119,7 @@ internal sealed class ResultPopup : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        using var pen = new Pen(BorderColor);
+        using var pen = new Pen(_borderColor);
         e.Graphics.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
     }
 

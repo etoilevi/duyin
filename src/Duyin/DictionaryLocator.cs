@@ -1,30 +1,21 @@
 namespace Duyin;
 
-/// <summary>辞書ファイルの場所を探す・記憶する。</summary>
+/// <summary>辞書ファイルの場所を探す。</summary>
 internal static class DictionaryLocator
 {
-    private static readonly string SettingsDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Duyin");
-
-    private static readonly string SettingsFile = Path.Combine(SettingsDir, "dictionary-path.txt");
-
     /// <summary>
-    /// 1. 以前選択したファイル
+    /// 1. 設定ファイルの dictionaryPath（存在する場合）
     /// 2. 実行ファイルと同じフォルダ、またはその下の dict フォルダにある dict_concised*.xlsx / *.zip
     ///    （ファイル名に日付が入っているので名前の降順で新しいものを優先）
     /// </summary>
-    public static string? Find()
+    public static string? Find(string? configuredPath)
     {
-        try
+        if (!string.IsNullOrWhiteSpace(configuredPath))
         {
-            if (File.Exists(SettingsFile))
-            {
-                string saved = File.ReadAllText(SettingsFile).Trim();
-                if (saved.Length > 0 && File.Exists(saved)) return saved;
-            }
+            string path = Environment.ExpandEnvironmentVariables(configuredPath.Trim());
+            if (!Path.IsPathRooted(path)) path = Path.Combine(AppContext.BaseDirectory, path);
+            if (File.Exists(path)) return path;
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
 
         string baseDir = AppContext.BaseDirectory;
         foreach (string dir in new[] { baseDir, Path.Combine(baseDir, "dict") })
@@ -39,16 +30,5 @@ internal static class DictionaryLocator
             }
         }
         return null;
-    }
-
-    public static void Save(string path)
-    {
-        try
-        {
-            Directory.CreateDirectory(SettingsDir);
-            File.WriteAllText(SettingsFile, path);
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
     }
 }

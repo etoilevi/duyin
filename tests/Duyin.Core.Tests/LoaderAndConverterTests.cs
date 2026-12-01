@@ -57,6 +57,13 @@ public class LoaderAndConverterTests
     }
 
     [Fact]
+    public void CandidateFormatIsConfigurable()
+    {
+        var conv = new ZhuyinConverter(Sample());
+        Assert.Equal("ㄧㄣˊ　ㄏㄤˊ　[ㄔㄤˊ|ㄓㄤˇ]", conv.Convert("銀行長", new CandidateFormat("[", "|", "]")));
+    }
+
+    [Fact]
     public void ToneSandhiVariantIsIgnored()
     {
         var conv = new ZhuyinConverter(Sample());
