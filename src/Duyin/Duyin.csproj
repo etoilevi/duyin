@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>Duyin</AssemblyName>
+    <RootNamespace>Duyin</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Duyin.Core\Duyin.Core.csproj" />
+  </ItemGroup>
+  <!-- リポジトリ直下の dict フォルダに置いた辞書ファイルを出力先へコピー -->
+  <ItemGroup>
+    <None Include="..\..\dict\dict_concised*.xlsx;..\..\dict\dict_concised*.zip" Link="dict\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
