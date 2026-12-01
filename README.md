@@ -6,7 +6,8 @@
 
 1. `Duyin.exe` を起動すると、タスクトレイに「讀」アイコンが表示されます（Duyin＝讀音）。
 2. 任意のアプリで漢字を選択し、**Ctrl+C を 2 回すばやく**（500 ms 以内）押します。
-3. マウスカーソルの右上に、注音だけの小さなポップアップが表示されます。
+3. マウスカーソルの右上に、注音の小さなポップアップが表示されます。注音の上には元の漢字を小さく添えます。
+   1 字ごとに読みが対応する語は字の真上に、候補が複数ある語や兒化の語は語全体をまとめて表示します。
    - Esc、またはポップアップの外をクリックすると閉じます。
    - ポップアップ表示中に Ctrl+C を押すと、注音をテキストでコピーできます。
 
@@ -77,7 +78,10 @@
     "maxHeight": 320,              // 本文の最大高さ（px）。超えるとスクロール
     "padding": 4,
     "backColor": "#FFFFFF",
-    "borderColor": "#BDBDBD"
+    "borderColor": "#BDBDBD",
+    "showOriginal": true,          // 注音の上に元の漢字を小さく表示するか
+    "originalFontSize": 9,
+    "originalColor": "#9E9E9E"
   },
   "toneColors": {                  // 声調ごとの色（#RRGGBB または色名）
     "first": "#D32F2F", "second": "#2E7D32", "third": "#1565C0",
@@ -114,6 +118,7 @@ DUYIN_DICT=path/to/dict_concised_2014_20260929.zip dotnet test
 | `src/Duyin.Core/ConcisedDictionaryLoader.cs` | 國語辭典簡編本データの読み込み |
 | `src/Duyin.Core/ZhuyinConverter.cs` | 最長一致分割と注音への変換 |
 | `src/Duyin.Core/ZhuyinTone.cs` | 声調の判定と色分け用の分割 |
+| `src/Duyin.Core/DisplayBlock.cs` | ポップアップ表示用のブロック分割（元の漢字と注音の対応付け） |
 | `src/Duyin/DoubleCopyDetector.cs` | 低レベルキーボードフックによる Ctrl+C 2 回押しの検出 |
 | `src/Duyin/TrayContext.cs` | タスクトレイ常駐・クリップボード読み取り |
 | `src/Duyin/ResultPopup.cs` | 結果のポップアップ表示 |

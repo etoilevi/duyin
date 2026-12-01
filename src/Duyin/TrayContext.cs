@@ -270,7 +270,7 @@ internal sealed class TrayContext : ApplicationContext
             var segments = _converter.Segment(text);
             if (!segments.Any(s => s.IsKnown)) return; // 漢字を含まない選択（英文など）は無視
 
-            ShowPopup(ZhuyinConverter.ToRuns(segments, _settings.Candidates.ToFormat()));
+            ShowPopup(DisplayBlockBuilder.Build(segments, _settings.Candidates.ToFormat()));
         }
         finally
         {
@@ -294,10 +294,10 @@ internal sealed class TrayContext : ApplicationContext
         return null;
     }
 
-    private void ShowPopup(IReadOnlyList<TextRun> runs)
+    private void ShowPopup(IReadOnlyList<DisplayBlock> blocks)
     {
         if (_popup is { IsDisposed: false }) _popup.Close();
-        _popup = new ResultPopup(runs, _settings.Popup, ToneColors.FromSettings(_settings.ToneColors));
+        _popup = new ResultPopup(blocks, _settings.Popup, ToneColors.FromSettings(_settings.ToneColors));
         _popup.FormClosed += (s, _) =>
         {
             // モードレスのフォームは Close で破棄される

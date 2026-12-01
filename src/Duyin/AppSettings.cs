@@ -67,6 +67,11 @@ internal sealed class AppSettings
         public int Padding { get; set; } = 4;
         public string BackColor { get; set; } = "#FFFFFF";
         public string BorderColor { get; set; } = "#BDBDBD";
+
+        /// <summary>注音の上に元の漢字を小さく表示するか。</summary>
+        public bool ShowOriginal { get; set; } = true;
+        public float OriginalFontSize { get; set; } = 9f;
+        public string OriginalColor { get; set; } = "#9E9E9E";
     }
 
     public sealed class ToneColorSettings
@@ -133,6 +138,7 @@ internal sealed class AppSettings
         var defaultPopup = new PopupSettings();
         if (Popup.Fonts is not { Length: > 0 }) Popup.Fonts = defaultPopup.Fonts;
         if (Popup.FontSize is < 6f or > 72f) Popup.FontSize = defaultPopup.FontSize;
+        if (Popup.OriginalFontSize is < 4f or > 72f) Popup.OriginalFontSize = defaultPopup.OriginalFontSize;
         Popup.MaxWidth = Math.Clamp(Popup.MaxWidth, 100, 4000);
         Popup.MaxHeight = Math.Clamp(Popup.MaxHeight, 30, 4000);
         Popup.Padding = Math.Clamp(Popup.Padding, 0, 50);

@@ -1,10 +1,10 @@
-using System.Globalization;
 using Duyin.Core;
 
 namespace Duyin;
 
 /// <summary>
 /// 声調で色分けした注音を、指定フォントで直接描画するコントロール。
+/// 元の漢字を注音の上に小さく添えることもできる。
 /// </summary>
 /// <remarks>
 /// RichTextBox は東アジアの文字に対して自動でフォントを差し替える（IMF_AUTOFONT）ため、
@@ -16,78 +16,102 @@ internal sealed class ZhuyinView : Control
     private const TextFormatFlags Flags =
         TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.PreserveGraphicsClipping;
 
-    private readonly List<(string Text, Color Color, Rectangle Bounds)> _items = [];
+    /// <summary>配置済みのブロック。注音の各断片の幅も保持する。</summary>
+    private sealed record Placed(DisplayBlock Block, Rectangle Bounds, int AnnotationWidth, int[] RunWidths, int RunsWidth);
 
-    public ZhuyinView(IReadOnlyList<TextRun> runs, Font font, ToneColors colors, int maxWidth)
+    private readonly List<Placed> _placed = [];
+    private readonly Font _font;
+    private readonly Font? _annotationFont;
+    private readonly ToneColors _colors;
+    private readonly Color _annotationColor;
+    private readonly int _annotationHeight;
+
+    /// <param name="annotationFont">元の漢字用のフォント。null なら元の漢字を表示しない。</param>
+    public ZhuyinView(IReadOnlyList<DisplayBlock> blocks, Font font, Font? annotationFont, Color annotationColor,
+                      ToneColors colors, int maxWidth)
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                  | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         SetStyle(ControlStyles.Selectable, false);
-        Font = font;
-        PlainText = string.Concat(runs.Select(r => r.Text));
-        Size = LayoutItems(runs, font, colors, maxWidth);
+        _font = font;
+        _annotationFont = annotationFont;
+        _annotationColor = annotationColor;
+        _colors = colors;
+        _annotationHeight = annotationFont != null
+            ? Math.Max(annotationFont.Height, TextRenderer.MeasureText("國", annotationFont, Size.Empty, Flags).Height)
+            : 0;
+        PlainText = string.Concat(blocks.Select(b => b.Text));
+        Size = LayoutBlocks(blocks, maxWidth);
     }
 
-    /// <summary>表示している文字列（コピー用）。</summary>
+    /// <summary>表示している注音の文字列（コピー用。元の漢字は含まない）。</summary>
     public string PlainText { get; }
 
-    /// <summary>
-    /// 1 音節（声調付き）は分割しない単位、それ以外の文字列は 1 文字ずつを単位として並べ、
-    /// 幅を超えたら折り返す。改行文字では改行する。
-    /// </summary>
-    private Size LayoutItems(IReadOnlyList<TextRun> runs, Font font, ToneColors colors, int maxWidth)
+    /// <summary>ブロック単位で左から並べ、幅を超えたら折り返す。改行ブロックでは改行する。</summary>
+    private Size LayoutBlocks(IReadOnlyList<DisplayBlock> blocks, int maxWidth)
     {
-        int lineHeight = Math.Max(font.Height, TextRenderer.MeasureText("ㄅˊ", font, Size.Empty, Flags).Height);
+        int mainHeight = Math.Max(_font.Height, TextRenderer.MeasureText("ㄅˊ", _font, Size.Empty, Flags).Height);
+        int lineHeight = _annotationHeight + mainHeight;
         int x = 0, y = 0, contentWidth = 0;
 
-        foreach (var (text, tone) in Tokens(runs))
+        foreach (var block in blocks)
         {
-            if (text == "\n")
+            if (block.IsLineBreak)
             {
                 x = 0;
                 y += lineHeight;
                 continue;
             }
 
-            int w = TextRenderer.MeasureText(text, font, Size.Empty, Flags).Width;
+            int[] runWidths = block.Runs
+                .Select(r => TextRenderer.MeasureText(DisplayText(r.Text), _font, Size.Empty, Flags).Width)
+                .ToArray();
+            int runsWidth = runWidths.Sum();
+            int annotationWidth = _annotationFont != null && block.Annotation != null
+                ? TextRenderer.MeasureText(block.Annotation, _annotationFont, Size.Empty, Flags).Width
+                : 0;
+            int w = Math.Max(runsWidth, annotationWidth);
+
             if (x > 0 && x + w > maxWidth)
             {
                 x = 0;
                 y += lineHeight;
-                if (string.IsNullOrWhiteSpace(text)) continue; // 行頭の区切りは描かない
+                if (block.IsWhiteSpace) continue; // 行頭の区切りは描かない
             }
-            _items.Add((text, colors.For(tone), new Rectangle(x, y, w, lineHeight)));
+            _placed.Add(new Placed(block, new Rectangle(x, y, w, lineHeight), annotationWidth, runWidths, runsWidth));
             x += w;
             contentWidth = Math.Max(contentWidth, x);
         }
         return new Size(Math.Max(contentWidth, 1), y + lineHeight);
     }
 
-    private static IEnumerable<(string Text, ZhuyinTone? Tone)> Tokens(IReadOnlyList<TextRun> runs)
-    {
-        foreach (var run in runs)
-        {
-            if (run.Tone != null)
-            {
-                yield return (run.Text, run.Tone);
-                continue;
-            }
-            var e = StringInfo.GetTextElementEnumerator(run.Text.Replace("\r\n", "\n").Replace('\r', '\n'));
-            while (e.MoveNext())
-            {
-                string s = e.GetTextElement();
-                yield return (s == "\t" ? " " : s, null);
-            }
-        }
-    }
+    private static string DisplayText(string s) => s == "\t" ? " " : s;
 
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
-        foreach (var (text, color, bounds) in _items)
+        foreach (var p in _placed)
         {
-            if (!bounds.IntersectsWith(e.ClipRectangle)) continue;
-            TextRenderer.DrawText(e.Graphics, text, Font, bounds, color, Flags);
+            var b = p.Bounds;
+            if (!b.IntersectsWith(e.ClipRectangle)) continue;
+
+            // 元の漢字（上段、中央揃え）
+            if (_annotationFont != null && p.Block.Annotation != null)
+            {
+                var r = new Rectangle(b.X + (b.Width - p.AnnotationWidth) / 2, b.Y, p.AnnotationWidth, _annotationHeight);
+                TextRenderer.DrawText(e.Graphics, p.Block.Annotation, _annotationFont, r, _annotationColor, Flags);
+            }
+
+            // 注音（下段、中央揃え）
+            int x = b.X + (b.Width - p.RunsWidth) / 2;
+            int y = b.Y + _annotationHeight;
+            for (int i = 0; i < p.Block.Runs.Count; i++)
+            {
+                var run = p.Block.Runs[i];
+                var r = new Rectangle(x, y, p.RunWidths[i], b.Height - _annotationHeight);
+                TextRenderer.DrawText(e.Graphics, DisplayText(run.Text), _font, r, _colors.For(run.Tone), Flags);
+                x += p.RunWidths[i];
+            }
         }
     }
 }

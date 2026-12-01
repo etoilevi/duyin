@@ -14,10 +14,11 @@ internal sealed class ResultPopup : Form
 
     private readonly ZhuyinView _view;
     private readonly Font _font;
+    private readonly Font? _annotationFont;
     private readonly System.Windows.Forms.Timer _outsideClickTimer;
     private readonly Color _borderColor;
 
-    public ResultPopup(IReadOnlyList<TextRun> runs, AppSettings.PopupSettings settings, ToneColors colors)
+    public ResultPopup(IReadOnlyList<DisplayBlock> blocks, AppSettings.PopupSettings settings, ToneColors colors)
     {
         var defaults = new AppSettings.PopupSettings();
         var backColor = AppSettings.ParseColor(settings.BackColor, defaults.BackColor);
@@ -32,7 +33,12 @@ internal sealed class ResultPopup : Form
         Padding = new Padding(1 + settings.Padding); // 1px は枠線
 
         _font = CreateFont(settings.Fonts, settings.FontSize);
-        _view = new ZhuyinView(runs, _font, colors, settings.MaxWidth) { BackColor = backColor };
+        _annotationFont = settings.ShowOriginal ? CreateFont(settings.Fonts, settings.OriginalFontSize) : null;
+        var annotationColor = AppSettings.ParseColor(settings.OriginalColor, defaults.OriginalColor);
+        _view = new ZhuyinView(blocks, _font, _annotationFont, annotationColor, colors, settings.MaxWidth)
+        {
+            BackColor = backColor,
+        };
 
         // 本文がちょうど収まる大きさにする（幅を超えたら折り返し、高さを超えたらスクロール）
         var host = new Panel { Dock = DockStyle.Fill, BackColor = backColor };
@@ -67,6 +73,7 @@ internal sealed class ResultPopup : Form
         {
             _outsideClickTimer.Dispose();
             _font.Dispose();
+            _annotationFont?.Dispose();
         };
     }
 
