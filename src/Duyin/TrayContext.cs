@@ -30,6 +30,7 @@ internal sealed class TrayContext : ApplicationContext
         _enabledItem = new ToolStripMenuItem("有効(&E)") { Checked = true, CheckOnClick = true };
         var menu = new ContextMenuStrip();
         menu.Items.Add(_enabledItem);
+        menu.Items.Add(CreateStartupMenuItem());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("辞書ファイルを選択(&D)...", null, (_, _) => SelectDictionaryFile());
         menu.Items.Add("辞書のダウンロードページを開く(&W)", null, (_, _) => OpenDownloadPage());
@@ -51,6 +52,35 @@ internal sealed class TrayContext : ApplicationContext
         string? path = DictionaryLocator.Find();
         if (path != null) StartLoading(path);
         else SynchronizationContext.Current?.Post(_ => PromptForDictionary(), null); // メッセージループ開始後に表示
+    }
+
+    private static ToolStripMenuItem CreateStartupMenuItem()
+    {
+        var item = new ToolStripMenuItem("Windows 起動時に実行(&S)");
+        try
+        {
+            StartupRegistration.RefreshPathIfRegistered();
+            item.Checked = StartupRegistration.IsRegistered;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            item.Enabled = false;
+        }
+        item.Click += (_, _) =>
+        {
+            try
+            {
+                if (item.Checked) StartupRegistration.Unregister();
+                else StartupRegistration.Register();
+                item.Checked = StartupRegistration.IsRegistered;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                MessageBox.Show($"スタートアップの設定を変更できませんでした。\n\n{ex.Message}",
+                    "Duyin", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        };
+        return item;
     }
 
     private void SetStatus(string status) =>

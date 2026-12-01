@@ -31,7 +31,7 @@ internal sealed class ResultPopup : Form
         BackColor = SystemColors.Window;
         Padding = new Padding(1 + Inset); // 1px は枠線
 
-        _font = new Font("Microsoft JhengHei UI", 14f);
+        _font = CreateFont(14f);
         _text = new RichTextBox
         {
             Dock = DockStyle.Fill,
@@ -88,6 +88,19 @@ internal sealed class ResultPopup : Form
             _outsideClickTimer.Dispose();
             _font.Dispose();
         };
+    }
+
+    /// <summary>標楷體（DFKai-SB）を使う。未インストールなら Microsoft JhengHei UI にする。</summary>
+    private static Font CreateFont(float size)
+    {
+        foreach (string name in new[] { "DFKai-SB", "標楷體", "Microsoft JhengHei UI" })
+        {
+            var font = new Font(name, size);
+            // 存在しないフォント名は既定のフォントに置き換えられるので、実際の名前で判定する
+            if (string.Equals(font.Name, name, StringComparison.OrdinalIgnoreCase)) return font;
+            font.Dispose();
+        }
+        return new Font(FontFamily.GenericSansSerif, size);
     }
 
     protected override CreateParams CreateParams
