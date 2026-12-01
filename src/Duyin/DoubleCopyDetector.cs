@@ -10,8 +10,11 @@ namespace Duyin;
 /// </summary>
 internal sealed class DoubleCopyDetector : IDisposable
 {
-    /// <summary>2 回目の Ctrl+C を検出したときに発生する。引数は検出時点のクリップボードのシーケンス番号。</summary>
-    public event Action<uint>? DoubleCopy;
+    /// <summary>
+    /// 2 回目の Ctrl+C を検出したときに発生する。
+    /// 引数は 1 回目・2 回目それぞれのキー押下時点（アプリがコピーする前）のクリップボードのシーケンス番号。
+    /// </summary>
+    public event Action<uint, uint>? DoubleCopy;
 
     /// <summary>1 回目と 2 回目の間隔の上限。</summary>
     public int IntervalMs { get; set; } = 500;
@@ -21,6 +24,7 @@ internal sealed class DoubleCopyDetector : IDisposable
     private nint _hook;
     private bool _cHeld;
     private long _lastPress = long.MinValue;
+    private uint _firstPressSequence;
 
     public DoubleCopyDetector()
     {
@@ -68,13 +72,15 @@ internal sealed class DoubleCopyDetector : IDisposable
         if (_lastPress != long.MinValue && now - _lastPress <= IntervalMs)
         {
             _lastPress = long.MinValue; // 3 回目は新たな 1 回目として扱う
-            // フック内では重い処理をしない。コピー前のシーケンス番号を渡して非同期で処理する
-            uint seq = GetClipboardSequenceNumber();
-            _context.Post(_ => DoubleCopy?.Invoke(seq), null);
+            // フック内では重い処理をしない。コピー前のシーケンス番号を渡して UI スレッドで処理する
+            uint first = _firstPressSequence;
+            uint second = GetClipboardSequenceNumber();
+            _context.Post(_ => DoubleCopy?.Invoke(first, second), null);
         }
         else
         {
             _lastPress = now;
+            _firstPressSequence = GetClipboardSequenceNumber();
         }
     }
 

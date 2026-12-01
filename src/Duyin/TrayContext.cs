@@ -19,6 +19,8 @@ internal sealed class TrayContext : ApplicationContext
     private AppSettings _settings;
     private ZhuyinConverter? _converter;
     private string? _loadedDictionaryPath;
+    private string? _loadingDictionaryPath;
+    private int _loadGeneration; // 読み込み要求ごとに増やし、古い要求の結果は捨てる
     private bool _loading;
     private bool _busy;
     private ResultPopup? _popup;
@@ -116,7 +118,8 @@ internal sealed class TrayContext : ApplicationContext
         _enabledItem.Checked = _settings.Enabled;
 
         string? path = DictionaryLocator.Find(_settings.DictionaryPath);
-        if (path != null && !string.Equals(path, _loadedDictionaryPath, StringComparison.OrdinalIgnoreCase))
+        string? current = _loading ? _loadingDictionaryPath : _loadedDictionaryPath;
+        if (path != null && !string.Equals(path, current, StringComparison.OrdinalIgnoreCase))
         {
             StartLoading(path);
         }
@@ -128,15 +131,21 @@ internal sealed class TrayContext : ApplicationContext
 
     // ---- 辞書 ----
 
+    /// <summary>
+    /// 辞書を読み込む。読み込み中に呼ばれた場合も新しい読み込みを始め、最後に要求したものの結果だけを使う。
+    /// </summary>
     /// <param name="saveToSettings">読み込めたら設定ファイルの dictionaryPath に保存する（ファイル選択時）。</param>
     private async void StartLoading(string path, bool saveToSettings = false)
     {
-        if (_loading) return;
+        int generation = ++_loadGeneration;
         _loading = true;
+        _loadingDictionaryPath = path;
         SetStatus("辞書を読み込み中...");
         try
         {
             var dict = await Task.Run(() => ConcisedDictionaryLoader.LoadFile(path));
+            if (generation != _loadGeneration) return; // より新しい読み込みが始まっている
+            _loading = false;
             _converter = new ZhuyinConverter(dict);
             _loadedDictionaryPath = path;
             if (saveToSettings)
@@ -149,14 +158,18 @@ internal sealed class TrayContext : ApplicationContext
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or System.Xml.XmlException)
         {
-            SetStatus("辞書が読み込めません");
+            if (generation != _loadGeneration) return; // より新しい読み込みが始まっている
+            // ここでファイルを選び直せるよう、ダイアログを出す前に読み込み中の状態を解除する
+            _loading = false;
+            SetStatus(_converter != null ? "辞書が読み込めません（前の辞書を使用中）" : "辞書が読み込めません");
             MessageBox.Show($"辞書ファイルを読み込めませんでした。\n\n{path}\n\n{ex.Message}",
                 "Duyin", MessageBoxButtons.OK, MessageBoxIcon.Error);
             if (_converter == null) PromptForDictionary();
         }
         finally
         {
-            _loading = false;
+            // 想定外の例外でも読み込み中のままにしない（新しい読み込みが始まっていればそちらに任せる）
+            if (generation == _loadGeneration) _loading = false;
         }
     }
 
@@ -214,7 +227,9 @@ internal sealed class TrayContext : ApplicationContext
 
     // ---- Ctrl+C 2 回押し ----
 
-    private async void OnDoubleCopy(uint sequenceBeforeCopy)
+    /// <param name="sequenceAtFirst">1 回目の Ctrl+C を押した時点（コピー前）のクリップボードのシーケンス番号。</param>
+    /// <param name="sequenceAtSecond">2 回目の Ctrl+C を押した時点（コピー前）のクリップボードのシーケンス番号。</param>
+    private async void OnDoubleCopy(uint sequenceAtFirst, uint sequenceAtSecond)
     {
         if (!_enabledItem.Checked || _busy) return;
         _busy = true;
@@ -222,10 +237,14 @@ internal sealed class TrayContext : ApplicationContext
         {
             // 2 回目のコピーでクリップボードが更新されるのを待つ（更新されなくても 1 回目の内容で処理する）
             var sw = Stopwatch.StartNew();
-            while (NativeMethods.GetClipboardSequenceNumber() == sequenceBeforeCopy && sw.ElapsedMilliseconds < _settings.ClipboardWaitMs)
+            while (NativeMethods.GetClipboardSequenceNumber() == sequenceAtSecond && sw.ElapsedMilliseconds < _settings.ClipboardWaitMs)
             {
                 await Task.Delay(30);
             }
+
+            // 1 回目の時点から一度も更新されていなければ、何もコピーされていない
+            // （ターミナルでの Ctrl+C など）。古いクリップボードの内容は表示しない
+            if (NativeMethods.GetClipboardSequenceNumber() == sequenceAtFirst) return;
 
             string? text = await ReadClipboardTextAsync();
             if (string.IsNullOrWhiteSpace(text)) return;
