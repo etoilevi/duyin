@@ -292,10 +292,6 @@ internal sealed class TrayContext : ApplicationContext
         base.ExitThreadCore();
     }
 
-    /// <summary>アイコンの文字に使うフォント（先頭から順にインストール済みのものを使う）。</summary>
-    private static readonly string[] IconFonts =
-        ["Microsoft JhengHei UI", "Microsoft JhengHei", "Yu Gothic UI", "Meiryo UI", "DFKai-SB", "MS UI Gothic"];
-
     /// <summary>トレイ用アイコン（青地に白で「讀」）を描画する。表示倍率に合わせた大きさで作る。</summary>
     private static (Icon Icon, nint Handle) CreateTrayIcon()
     {
@@ -318,47 +314,20 @@ internal sealed class TrayContext : ApplicationContext
 
             // DrawString は行の高さが枠を超えると何も描かないことがあるため、
             // 字形をパスにして、字の外形が枠に収まるよう拡大縮小して塗りつぶす
-            using var glyph = CreateGlyphPath("讀");
-            if (glyph != null)
-            {
-                var b = glyph.GetBounds();
-                float scale = size * 0.80f / Math.Max(b.Width, b.Height);
-                using var m = new Matrix();
-                m.Translate(size / 2f, size / 2f);
-                m.Scale(scale, scale);
-                m.Translate(-(b.X + b.Width / 2f), -(b.Y + b.Height / 2f));
-                glyph.Transform(m);
-                g.FillPath(Brushes.White, glyph);
-            }
+            using var family = new FontFamily("Microsoft JhengHei UI"); // Windows 10/11 の標準フォント
+            using var glyph = new GraphicsPath();
+            glyph.AddString("讀", family, (int)FontStyle.Bold, 100f, PointF.Empty, StringFormat.GenericDefault);
+            var b = glyph.GetBounds();
+            float scale = size * 0.80f / Math.Max(b.Width, b.Height);
+            using var m = new Matrix();
+            m.Translate(size / 2f, size / 2f);
+            m.Scale(scale, scale);
+            m.Translate(-(b.X + b.Width / 2f), -(b.Y + b.Height / 2f));
+            glyph.Transform(m);
+            g.FillPath(Brushes.White, glyph);
         }
         nint h = bmp.GetHicon();
         return (Icon.FromHandle(h), h);
-    }
-
-    private static GraphicsPath? CreateGlyphPath(string text)
-    {
-        foreach (string name in IconFonts)
-        {
-            FontFamily family;
-            try
-            {
-                family = new FontFamily(name);
-            }
-            catch (ArgumentException)
-            {
-                continue; // 未インストール
-            }
-            using (family)
-            {
-                var style = family.IsStyleAvailable(FontStyle.Bold) ? FontStyle.Bold : FontStyle.Regular;
-                var glyph = new GraphicsPath();
-                glyph.AddString(text, family, (int)style, 100f, PointF.Empty, StringFormat.GenericDefault);
-                var b = glyph.GetBounds();
-                if (glyph.PointCount > 0 && b.Width > 1 && b.Height > 1) return glyph;
-                glyph.Dispose();
-            }
-        }
-        return null;
     }
 
     private static string AppVersion =>
