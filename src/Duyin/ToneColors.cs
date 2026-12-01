@@ -21,13 +21,4 @@ internal static class ToneColors
         ZhuyinTone.Neutral => Neutral,
         _ => Other,
     };
-
-    public static readonly (string Label, ZhuyinTone Tone)[] Legend =
-    [
-        ("一聲", ZhuyinTone.First),
-        ("二聲", ZhuyinTone.Second),
-        ("三聲", ZhuyinTone.Third),
-        ("四聲", ZhuyinTone.Fourth),
-        ("輕聲", ZhuyinTone.Neutral),
-    ];
 }
