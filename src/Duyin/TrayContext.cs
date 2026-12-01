@@ -65,6 +65,11 @@ internal sealed class TrayContext : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true,
         };
+        // 左ダブルクリックで有効・無効を切り替える（アイコンと設定は CheckedChanged で更新される）
+        _notifyIcon.MouseDoubleClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) _enabledItem.Checked = !_enabledItem.Checked;
+        };
 
         _detector = new DoubleCopyDetector { IntervalMs = _settings.DoublePressIntervalMs };
         _detector.DoubleCopy += OnDoubleCopy;
