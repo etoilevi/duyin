@@ -8,7 +8,7 @@
 2. 任意のアプリで漢字を選択し、**Ctrl+C を 2 回すばやく**（500 ms 以内）押します。
 3. マウスカーソルの右上に、注音だけの小さなポップアップが表示されます。
    - Esc、またはポップアップの外をクリックすると閉じます。
-   - ポップアップ内の文字は選択してコピーできます（Ctrl+A で全選択）。
+   - ポップアップ表示中に Ctrl+C を押すと、注音をテキストでコピーできます。
 
 トレイアイコンの右クリックメニューで、一時的な無効化・Windows 起動時の自動実行（スタートアップ登録）・辞書ファイルの選択・設定ファイルの編集と再読み込み・終了ができます。
 スタートアップ登録は `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` に `Duyin` という値で登録します。
@@ -112,6 +112,7 @@ DUYIN_DICT=path/to/dict_concised_2014_20260929.zip dotnet test
 | `src/Duyin/DoubleCopyDetector.cs` | 低レベルキーボードフックによる Ctrl+C 2 回押しの検出 |
 | `src/Duyin/TrayContext.cs` | タスクトレイ常駐・クリップボード読み取り |
 | `src/Duyin/ResultPopup.cs` | 結果のポップアップ表示 |
+| `src/Duyin/ZhuyinView.cs` | 声調で色分けした注音の描画（指定フォントで GDI 描画） |
 | `src/Duyin/AppSettings.cs` | 設定ファイルの読み書き |
 
 ## 辞書の出典

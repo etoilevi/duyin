@@ -4,7 +4,7 @@ namespace Duyin;
 
 /// <summary>
 /// 変換結果を声調で色分けして表示する、枠なしの最小限のポップアップ。
-/// Esc またはポップアップの外をクリックすると閉じる。
+/// Esc またはポップアップの外をクリックすると閉じる。Ctrl+C で注音をコピーする。
 /// </summary>
 internal sealed class ResultPopup : Form
 {
@@ -12,7 +12,7 @@ internal sealed class ResultPopup : Form
     private const int VK_LBUTTON = 0x01;
     private const int VK_RBUTTON = 0x02;
 
-    private readonly RichTextBox _text;
+    private readonly ZhuyinView _view;
     private readonly Font _font;
     private readonly System.Windows.Forms.Timer _outsideClickTimer;
     private readonly Color _borderColor;
@@ -22,8 +22,6 @@ internal sealed class ResultPopup : Form
         var defaults = new AppSettings.PopupSettings();
         var backColor = AppSettings.ParseColor(settings.BackColor, defaults.BackColor);
         _borderColor = AppSettings.ParseColor(settings.BorderColor, defaults.BorderColor);
-        int maxTextWidth = settings.MaxWidth;
-        int maxTextHeight = settings.MaxHeight;
 
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -34,46 +32,26 @@ internal sealed class ResultPopup : Form
         Padding = new Padding(1 + settings.Padding); // 1px は枠線
 
         _font = CreateFont(settings.Fonts, settings.FontSize);
-        _text = new RichTextBox
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            BorderStyle = BorderStyle.None,
-            BackColor = backColor,
-            Font = _font,
-            DetectUrls = false,
-            WordWrap = true,
-            ScrollBars = RichTextBoxScrollBars.None,
-            Cursor = Cursors.Arrow,
-        };
-        foreach (var run in runs)
-        {
-            _text.SelectionStart = _text.TextLength;
-            _text.SelectionLength = 0;
-            _text.SelectionColor = colors.For(run.Tone);
-            _text.AppendText(run.Text);
-        }
-        _text.SelectionStart = 0;
-        Controls.Add(_text);
+        _view = new ZhuyinView(runs, _font, colors, settings.MaxWidth) { BackColor = backColor };
 
-        // 本文がちょうど収まる大きさにする（長い場合は折り返し、さらに長ければスクロール）
-        string plain = string.Concat(runs.Select(r => r.Text));
-        var flags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding;
-        var measured = TextRenderer.MeasureText(plain, _font, new Size(maxTextWidth, 0), flags);
-        int width = Math.Min(measured.Width + 6, maxTextWidth);
-        int height = measured.Height + 4;
-        if (height > maxTextHeight)
+        // 本文がちょうど収まる大きさにする（幅を超えたら折り返し、高さを超えたらスクロール）
+        var host = new Panel { Dock = DockStyle.Fill, BackColor = backColor };
+        host.Controls.Add(_view);
+        int width = _view.Width;
+        int height = _view.Height;
+        if (height > settings.MaxHeight)
         {
-            height = maxTextHeight;
-            _text.ScrollBars = RichTextBoxScrollBars.Vertical;
-            width = Math.Min(width + SystemInformation.VerticalScrollBarWidth, maxTextWidth + SystemInformation.VerticalScrollBarWidth);
+            height = settings.MaxHeight;
+            width += SystemInformation.VerticalScrollBarWidth;
+            host.AutoScroll = true;
         }
+        Controls.Add(host);
         ClientSize = new Size(width + Padding.Horizontal, height + Padding.Vertical);
 
         KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape) Close();
-            else if (e.Control && e.KeyCode == Keys.A) _text.SelectAll();
+            else if (e.Control && e.KeyCode == Keys.C) CopyToClipboard();
         };
         Deactivate += (_, _) => CloseSafely();
 
@@ -98,12 +76,30 @@ internal sealed class ResultPopup : Form
         foreach (string name in names)
         {
             if (string.IsNullOrWhiteSpace(name)) continue;
-            var font = new Font(name.Trim(), size);
-            // 存在しないフォント名は既定のフォントに置き換えられるので、実際の名前で判定する
-            if (string.Equals(font.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)) return font;
-            font.Dispose();
+            try
+            {
+                // 未インストールのフォント名は例外になる（Font のように黙って置き換えられない）
+                using var family = new FontFamily(name.Trim());
+                return new Font(family, size);
+            }
+            catch (ArgumentException)
+            {
+            }
         }
         return new Font(FontFamily.GenericSansSerif, size);
+    }
+
+    /// <summary>表示中の注音をプレーンテキストでコピーする。</summary>
+    private void CopyToClipboard()
+    {
+        try
+        {
+            Clipboard.SetText(_view.PlainText);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            // クリップボードが他のアプリに使用中
+        }
     }
 
     protected override CreateParams CreateParams
