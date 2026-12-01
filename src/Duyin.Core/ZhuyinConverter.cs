@@ -69,28 +69,42 @@ public sealed class ZhuyinConverter(ZhuyinDictionary dictionary)
     /// </summary>
     public string Convert(string text) => Format(Segment(text));
 
-    public static string Format(IReadOnlyList<Segment> segments)
+    public static string Format(IReadOnlyList<Segment> segments) =>
+        string.Concat(ToRuns(segments).Select(r => r.Text));
+
+    /// <summary>声調で色分けするための断片列に変換する。連結すると <see cref="Format"/> と同じ文字列になる。</summary>
+    public IReadOnlyList<TextRun> ConvertToRuns(string text) => ToRuns(Segment(text));
+
+    public static IReadOnlyList<TextRun> ToRuns(IReadOnlyList<Segment> segments)
     {
-        var sb = new StringBuilder();
+        var runs = new List<TextRun>();
         Segment? prev = null;
         foreach (var seg in segments)
         {
             if (seg.IsKnown)
             {
-                if (prev is { IsKnown: true }) sb.Append(ZhuyinDictionary.SyllableSeparator);
-                sb.Append(FormatReadings(seg.Readings));
+                if (prev is { IsKnown: true }) runs.Add(new TextRun(ZhuyinDictionary.SyllableSeparator.ToString(), null));
+                if (seg.Readings.Count == 1)
+                {
+                    runs.AddRange(ZhuyinToneHelper.SplitReading(seg.Readings[0]));
+                }
+                else
+                {
+                    runs.Add(new TextRun(CandidateOpen, null));
+                    for (int i = 0; i < seg.Readings.Count; i++)
+                    {
+                        if (i > 0) runs.Add(new TextRun(CandidateSeparator, null));
+                        runs.AddRange(ZhuyinToneHelper.SplitReading(seg.Readings[i]));
+                    }
+                    runs.Add(new TextRun(CandidateClose, null));
+                }
             }
             else
             {
-                sb.Append(seg.Text);
+                runs.Add(new TextRun(seg.Text, null));
             }
             prev = seg;
         }
-        return sb.ToString();
+        return runs;
     }
-
-    public static string FormatReadings(IReadOnlyList<string> readings) =>
-        readings.Count == 1
-            ? readings[0]
-            : CandidateOpen + string.Join(CandidateSeparator, readings) + CandidateClose;
 }
