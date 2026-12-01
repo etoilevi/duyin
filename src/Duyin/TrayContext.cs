@@ -300,14 +300,15 @@ internal sealed class TrayContext : ApplicationContext
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            // 整数座標をピクセルの境界にする（既定はピクセルの中心で、背景と文字の中心が 0.5px ずれる）
+            g.PixelOffsetMode = PixelOffsetMode.Half;
             g.Clear(Color.Transparent);
             using var path = new GraphicsPath();
             int r = Math.Max(2, size / 5);
-            int last = size - 1;
             path.AddArc(0, 0, r * 2, r * 2, 180, 90);
-            path.AddArc(last - r * 2, 0, r * 2, r * 2, 270, 90);
-            path.AddArc(last - r * 2, last - r * 2, r * 2, r * 2, 0, 90);
-            path.AddArc(0, last - r * 2, r * 2, r * 2, 90, 90);
+            path.AddArc(size - r * 2, 0, r * 2, r * 2, 270, 90);
+            path.AddArc(size - r * 2, size - r * 2, r * 2, r * 2, 0, 90);
+            path.AddArc(0, size - r * 2, r * 2, r * 2, 90, 90);
             path.CloseFigure();
             using var bg = new SolidBrush(IconBackColor);
             g.FillPath(bg, path);
