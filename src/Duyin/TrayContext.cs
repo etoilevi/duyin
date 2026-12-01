@@ -8,13 +8,19 @@ namespace Duyin;
 /// <summary>タスクトレイに常駐し、Ctrl+C 2 回押しで選択文字列の注音を表示する。</summary>
 internal sealed class TrayContext : ApplicationContext
 {
+    // 有効時は青地に白、無効時は灰色地に薄い灰色（目立たないように）
     private static readonly Color IconBackColor = Color.FromArgb(0x15, 0x65, 0xC0);
+    private static readonly Color IconForeColor = Color.White;
+    private static readonly Color DisabledIconBackColor = Color.FromArgb(0x8A, 0x8A, 0x8A);
+    private static readonly Color DisabledIconForeColor = Color.FromArgb(0xD6, 0xD6, 0xD6);
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _enabledItem;
     private readonly DoubleCopyDetector _detector;
     private readonly nint _hIcon;
     private readonly Icon _icon;
+    private readonly nint _hDisabledIcon;
+    private readonly Icon _disabledIcon;
 
     private AppSettings _settings;
     private ZhuyinConverter? _converter;
@@ -28,11 +34,13 @@ internal sealed class TrayContext : ApplicationContext
     public TrayContext()
     {
         _settings = AppSettings.Load();
-        (_icon, _hIcon) = CreateTrayIcon();
+        (_icon, _hIcon) = CreateTrayIcon(IconBackColor, IconForeColor);
+        (_disabledIcon, _hDisabledIcon) = CreateTrayIcon(DisabledIconBackColor, DisabledIconForeColor);
 
         _enabledItem = new ToolStripMenuItem("有効(&E)") { Checked = _settings.Enabled, CheckOnClick = true };
         _enabledItem.CheckedChanged += (_, _) =>
         {
+            UpdateIcon();
             if (_settings.Enabled == _enabledItem.Checked) return;
             _settings.Enabled = _enabledItem.Checked;
             _settings.Save();
@@ -52,7 +60,7 @@ internal sealed class TrayContext : ApplicationContext
 
         _notifyIcon = new NotifyIcon
         {
-            Icon = _icon,
+            Icon = _settings.Enabled ? _icon : _disabledIcon,
             Text = "Duyin",
             ContextMenuStrip = menu,
             Visible = true,
@@ -308,11 +316,16 @@ internal sealed class TrayContext : ApplicationContext
         _notifyIcon.Dispose();
         _icon.Dispose();
         NativeMethods.DestroyIcon(_hIcon);
+        _disabledIcon.Dispose();
+        NativeMethods.DestroyIcon(_hDisabledIcon);
         base.ExitThreadCore();
     }
 
-    /// <summary>トレイ用アイコン（青地に白で「讀」）を描画する。表示倍率に合わせた大きさで作る。</summary>
-    private static (Icon Icon, nint Handle) CreateTrayIcon()
+    /// <summary>有効・無効に合わせてトレイアイコンを切り替える。</summary>
+    private void UpdateIcon() => _notifyIcon.Icon = _enabledItem.Checked ? _icon : _disabledIcon;
+
+    /// <summary>トレイ用アイコン（角丸の背景に「讀」）を描画する。表示倍率に合わせた大きさで作る。</summary>
+    private static (Icon Icon, nint Handle) CreateTrayIcon(Color backColor, Color foreColor)
     {
         int size = Math.Max(16, SystemInformation.SmallIconSize.Width);
         using var bmp = new Bitmap(size, size);
@@ -329,7 +342,7 @@ internal sealed class TrayContext : ApplicationContext
             path.AddArc(size - r * 2, size - r * 2, r * 2, r * 2, 0, 90);
             path.AddArc(0, size - r * 2, r * 2, r * 2, 90, 90);
             path.CloseFigure();
-            using var bg = new SolidBrush(IconBackColor);
+            using var bg = new SolidBrush(backColor);
             g.FillPath(bg, path);
 
             // DrawString は行の高さが枠を超えると何も描かないことがあるため、
@@ -344,7 +357,8 @@ internal sealed class TrayContext : ApplicationContext
             m.Scale(scale, scale);
             m.Translate(-(b.X + b.Width / 2f), -(b.Y + b.Height / 2f));
             glyph.Transform(m);
-            g.FillPath(Brushes.White, glyph);
+            using var fg = new SolidBrush(foreColor);
+            g.FillPath(fg, glyph);
         }
         nint h = bmp.GetHicon();
         return (Icon.FromHandle(h), h);
