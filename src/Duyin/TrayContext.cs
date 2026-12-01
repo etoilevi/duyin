@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using Duyin.Core;
 
@@ -206,7 +205,7 @@ internal sealed class TrayContext : ApplicationContext
     private static void ShowAbout()
     {
         MessageBox.Show(
-            "Duyin — 選択した漢字の注音表示\n\n"
+            $"Duyin {AppVersion} — 選択した漢字の注音表示\n\n"
             + "使い方: 文字列を選択して Ctrl+C を 2 回すばやく押します。\n\n"
             + "辞書: 中華民國教育部《國語辭典簡編本》\n"
             + "（創用CC 姓名標示-禁止改作 3.0 臺灣 授權條款）",
@@ -293,6 +292,10 @@ internal sealed class TrayContext : ApplicationContext
         base.ExitThreadCore();
     }
 
+    /// <summary>アイコンの文字に使うフォント（先頭から順にインストール済みのものを使う）。</summary>
+    private static readonly string[] IconFonts =
+        ["Microsoft JhengHei UI", "Microsoft JhengHei", "Yu Gothic UI", "Meiryo UI", "DFKai-SB", "MS UI Gothic"];
+
     /// <summary>トレイ用アイコン（青地に白で「讀」）を描画する。表示倍率に合わせた大きさで作る。</summary>
     private static (Icon Icon, nint Handle) CreateTrayIcon()
     {
@@ -301,7 +304,6 @@ internal sealed class TrayContext : ApplicationContext
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             g.Clear(Color.Transparent);
             using var path = new GraphicsPath();
             int r = Math.Max(2, size / 5);
@@ -313,18 +315,54 @@ internal sealed class TrayContext : ApplicationContext
             path.CloseFigure();
             using var bg = new SolidBrush(IconBackColor);
             g.FillPath(bg, path);
-            // 画数の多い字なので枠いっぱいに描く
-            using var font = new Font("Microsoft JhengHei UI", size * 0.82f, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var sf = new StringFormat(StringFormat.GenericTypographic)
+
+            // DrawString は行の高さが枠を超えると何も描かないことがあるため、
+            // 字形をパスにして、字の外形が枠に収まるよう拡大縮小して塗りつぶす
+            using var glyph = CreateGlyphPath("讀");
+            if (glyph != null)
             {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-            };
-            g.DrawString("讀", font, Brushes.White, new RectangleF(0, size * 0.04f, size, size), sf);
+                var b = glyph.GetBounds();
+                float scale = size * 0.80f / Math.Max(b.Width, b.Height);
+                using var m = new Matrix();
+                m.Translate(size / 2f, size / 2f);
+                m.Scale(scale, scale);
+                m.Translate(-(b.X + b.Width / 2f), -(b.Y + b.Height / 2f));
+                glyph.Transform(m);
+                g.FillPath(Brushes.White, glyph);
+            }
         }
         nint h = bmp.GetHicon();
         return (Icon.FromHandle(h), h);
     }
+
+    private static GraphicsPath? CreateGlyphPath(string text)
+    {
+        foreach (string name in IconFonts)
+        {
+            FontFamily family;
+            try
+            {
+                family = new FontFamily(name);
+            }
+            catch (ArgumentException)
+            {
+                continue; // 未インストール
+            }
+            using (family)
+            {
+                var style = family.IsStyleAvailable(FontStyle.Bold) ? FontStyle.Bold : FontStyle.Regular;
+                var glyph = new GraphicsPath();
+                glyph.AddString(text, family, (int)style, 100f, PointF.Empty, StringFormat.GenericDefault);
+                var b = glyph.GetBounds();
+                if (glyph.PointCount > 0 && b.Width > 1 && b.Height > 1) return glyph;
+                glyph.Dispose();
+            }
+        }
+        return null;
+    }
+
+    private static string AppVersion =>
+        typeof(TrayContext).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}" : "";
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
 }
