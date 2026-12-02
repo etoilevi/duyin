@@ -15,7 +15,7 @@
 トレイアイコンをダブルクリックしても、有効・無効を切り替えられます。無効にしている間は、アイコンが灰色になります。
 スタートアップ登録は `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` に `Duyin` という値で登録します。
 
-ポップアップのフォントは標楷體（DFKai-SB）です。インストールされていない場合は Microsoft JhengHei UI で表示します（設定で変更可）。
+ポップアップのフォントは Noto Sans TC です。インストールされていない場合は Microsoft JhengHei UI で表示します（設定で変更可）。
 
 ## 変換ルール
 
@@ -72,7 +72,7 @@
     "open": "（", "separator": "／", "close": "）"
   },
   "popup": {
-    "fonts": ["DFKai-SB", "Microsoft JhengHei UI"],  // 先頭から順にインストール済みのものを使用
+    "fonts": ["Noto Sans TC", "Microsoft JhengHei UI"],  // 先頭から順にインストール済みのものを使用
     "fontSize": 14,
     "maxWidth": 560,               // 本文の最大幅（px）。超えると折り返し
     "maxHeight": 320,              // 本文の最大高さ（px）。超えるとスクロール

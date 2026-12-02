@@ -60,7 +60,7 @@ internal sealed class AppSettings
     public sealed class PopupSettings
     {
         /// <summary>使用するフォント。先頭から順にインストールされているものを使う。</summary>
-        public string[] Fonts { get; set; } = ["DFKai-SB", "Microsoft JhengHei UI"];
+        public string[] Fonts { get; set; } = ["Noto Sans TC", "Microsoft JhengHei UI"];
         public float FontSize { get; set; } = 14f;
         public int MaxWidth { get; set; } = 560;
         public int MaxHeight { get; set; } = 320;
