@@ -139,8 +139,9 @@ internal sealed class TrayContext : ApplicationContext
         _notifyIcon.ShowBalloonTip(2000, "Duyin", "設定を再読み込みしました。", ToolTipIcon.Info);
     }
 
-    private void SetStatus(string status) =>
-        _notifyIcon.Text = Truncate($"Duyin - {status}", 127);
+    /// <summary>トレイアイコンのツールチップ。通常は「Duyin」だけにし、問題があるときだけ状態を添える。</summary>
+    private void SetStatus(string? status) =>
+        _notifyIcon.Text = Truncate(status == null ? "Duyin" : $"Duyin - {status}", 127);
 
     // ---- 辞書 ----
 
@@ -166,7 +167,7 @@ internal sealed class TrayContext : ApplicationContext
                 _settings.DictionaryPath = path;
                 _settings.Save();
             }
-            SetStatus($"Ctrl+C 2回で注音表示（{dict.Count:N0}語）");
+            SetStatus(null);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or System.Xml.XmlException)
@@ -231,10 +232,20 @@ internal sealed class TrayContext : ApplicationContext
     private static void ShowAbout()
     {
         MessageBox.Show(
-            $"Duyin {AppVersion} — 選択した漢字の注音表示\n\n"
-            + "使い方: 文字列を選択して Ctrl+C を 2 回すばやく押します。\n\n"
-            + "辞書: 中華民國教育部《國語辭典簡編本》\n"
-            + "（創用CC 姓名標示-禁止改作 3.0 臺灣 授權條款）",
+            $"Duyin バージョン {AppVersion}\n\n"
+            + "選択した漢字（繁體字）の読みを注音符號で表示するツールです。\n\n"
+            + "【使い方】\n"
+            + "読みを調べたい文字列を選択し、Ctrl+C をすばやく 2 回押してください。"
+            + "マウスカーソルの近くに注音が表示されます。\n"
+            + "・注音は声調ごとに色分けして表示します。\n"
+            + "・読みが複数ある語は、候補を「（Ａ／Ｂ）」の形で並べて表示します。\n"
+            + "・ポップアップは Esc キーまたは外側のクリックで閉じます。"
+            + "ポップアップ上で Ctrl+C を押すと、注音をコピーできます。\n"
+            + "・トレイアイコンをダブルクリックすると、有効と無効を切り替えられます。\n\n"
+            + "【辞書について】\n"
+            + "読みは中華民國教育部《國語辭典簡編本》のデータに基づいています。"
+            + "「一」「不」の変調は反映せず、辞書の表記どおりに表示します。\n"
+            + "辞書データは「創用CC 姓名標示-禁止改作 3.0 臺灣」授權條款のもとで提供されています。",
             "Duyin について", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
