@@ -32,7 +32,10 @@ internal sealed class ResultPopup : Form
         TopMost = true;
         KeyPreview = true;
         BackColor = backColor;
-        Padding = new Padding(1 + settings.Padding); // 1px は枠線
+        // 1px は枠線
+        int horizontal = 1 + settings.PaddingHorizontal;
+        int vertical = 1 + settings.PaddingVertical;
+        Padding = new Padding(horizontal, vertical, horizontal, vertical);
 
         _font = CreateFont(settings.Fonts, settings.FontSize);
         _annotationFont = settings.ShowOriginal ? CreateFont(settings.Fonts, settings.OriginalFontSize) : null;

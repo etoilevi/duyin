@@ -64,7 +64,9 @@ internal sealed class AppSettings
         public float FontSize { get; set; } = 14f;
         public int MaxWidth { get; set; } = 560;
         public int MaxHeight { get; set; } = 320;
-        public int Padding { get; set; } = 4;
+        /// <summary>本文と枠の間の余白（ピクセル）。左右と上下で別に指定する。</summary>
+        public int PaddingHorizontal { get; set; } = 6;
+        public int PaddingVertical { get; set; } = 2;
         public string BackColor { get; set; } = "#FFFFFF";
         public string BorderColor { get; set; } = "#919191";
 
@@ -141,7 +143,8 @@ internal sealed class AppSettings
         if (Popup.OriginalFontSize is < 4f or > 72f) Popup.OriginalFontSize = defaultPopup.OriginalFontSize;
         Popup.MaxWidth = Math.Clamp(Popup.MaxWidth, 100, 4000);
         Popup.MaxHeight = Math.Clamp(Popup.MaxHeight, 30, 4000);
-        Popup.Padding = Math.Clamp(Popup.Padding, 0, 50);
+        Popup.PaddingHorizontal = Math.Clamp(Popup.PaddingHorizontal, 0, 50);
+        Popup.PaddingVertical = Math.Clamp(Popup.PaddingVertical, 0, 50);
     }
 
     /// <summary>"#RRGGBB" や色名を Color に変換する。不正な値なら既定色を使う。</summary>
