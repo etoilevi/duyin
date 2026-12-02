@@ -11,6 +11,8 @@ internal sealed class ResultPopup : Form
     private const int CS_DROPSHADOW = 0x00020000;
     private const int VK_LBUTTON = 0x01;
     private const int VK_RBUTTON = 0x02;
+    private const int WM_GETMINMAXINFO = 0x0024;
+    private const int MinMaxInfoMinTrackSizeOffset = 24; // MINMAXINFO.ptMinTrackSize
 
     private readonly ZhuyinView _view;
     private readonly Font _font;
@@ -116,6 +118,17 @@ internal sealed class ResultPopup : Form
             var cp = base.CreateParams;
             cp.ClassStyle |= CS_DROPSHADOW;
             return cp;
+        }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg == WM_GETMINMAXINFO)
+        {
+            // Windows 既定の最小サイズ（SM_CXMINTRACK など）で本文より大きくならないようにする
+            System.Runtime.InteropServices.Marshal.WriteInt32(m.LParam, MinMaxInfoMinTrackSizeOffset, 1);
+            System.Runtime.InteropServices.Marshal.WriteInt32(m.LParam, MinMaxInfoMinTrackSizeOffset + 4, 1);
         }
     }
 
