@@ -66,22 +66,22 @@ internal sealed class AppSettings
         public int MaxHeight { get; set; } = 320;
         public int Padding { get; set; } = 4;
         public string BackColor { get; set; } = "#FFFFFF";
-        public string BorderColor { get; set; } = "#BDBDBD";
+        public string BorderColor { get; set; } = "#919191";
 
         /// <summary>注音の上に元の漢字を小さく表示するか。</summary>
         public bool ShowOriginal { get; set; } = true;
         public float OriginalFontSize { get; set; } = 9f;
-        public string OriginalColor { get; set; } = "#9E9E9E";
+        public string OriginalColor { get; set; } = "#919191";
     }
 
     public sealed class ToneColorSettings
     {
-        public string First { get; set; } = "#D32F2F";   // 一聲: 赤
-        public string Second { get; set; } = "#2E7D32";  // 二聲: 緑
-        public string Third { get; set; } = "#1565C0";   // 三聲: 青
-        public string Fourth { get; set; } = "#7B1FA2";  // 四聲: 紫
-        public string Neutral { get; set; } = "#757575"; // 輕聲: 灰
-        public string Other { get; set; } = "#212121";   // 注音以外（区切り・括弧・原文）
+        public string First { get; set; } = "#B3251E";   // 一聲: 赤
+        public string Second { get; set; } = "#006C35";  // 二聲: 緑
+        public string Third { get; set; } = "#1157CE";   // 三聲: 青
+        public string Fourth { get; set; } = "#7438D2";  // 四聲: 紫
+        public string Neutral { get; set; } = "#5E5E5E"; // 輕聲: 灰
+        public string Other { get; set; } = "#C7C7C7";   // 注音以外（区切り・括弧・原文）
     }
 
     /// <summary>設定を読み込む。ファイルがなければ既定値で作成する。</summary>

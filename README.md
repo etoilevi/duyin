@@ -78,14 +78,14 @@
     "maxHeight": 320,              // 本文の最大高さ（px）。超えるとスクロール
     "padding": 4,
     "backColor": "#FFFFFF",
-    "borderColor": "#BDBDBD",
+    "borderColor": "#919191",
     "showOriginal": true,          // 注音の上に元の漢字を小さく表示するか
     "originalFontSize": 9,
-    "originalColor": "#9E9E9E"
+    "originalColor": "#919191"
   },
   "toneColors": {                  // 声調ごとの色（#RRGGBB または色名）
-    "first": "#D32F2F", "second": "#2E7D32", "third": "#1565C0",
-    "fourth": "#7B1FA2", "neutral": "#757575", "other": "#212121"
+    "first": "#B3251E", "second": "#006C35", "third": "#1157CE",
+    "fourth": "#7438D2", "neutral": "#5E5E5E", "other": "#C7C7C7"
   }
 }
 ```
