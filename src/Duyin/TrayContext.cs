@@ -8,11 +8,13 @@ namespace Duyin;
 /// <summary>タスクトレイに常駐し、Ctrl+C 2 回押しで選択文字列の注音を表示する。</summary>
 internal sealed class TrayContext : ApplicationContext
 {
-    // 有効時は青地に白、無効時は灰色地に薄い灰色（目立たないように）
+    // 有効時は青地に白、無効時は灰色地に薄い灰色（目立たないように）、エラー時は赤橙の地に白
     private static readonly Color IconBackColor = Color.FromArgb(0x15, 0x65, 0xC0);
     private static readonly Color IconForeColor = Color.White;
     private static readonly Color DisabledIconBackColor = Color.FromArgb(0x8A, 0x8A, 0x8A);
     private static readonly Color DisabledIconForeColor = Color.FromArgb(0xD6, 0xD6, 0xD6);
+    private static readonly Color ErrorIconBackColor = Color.FromArgb(0xE6, 0x4A, 0x19);
+    private static readonly Color ErrorIconForeColor = Color.White;
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _enabledItem;
@@ -21,6 +23,8 @@ internal sealed class TrayContext : ApplicationContext
     private readonly Icon _icon;
     private readonly nint _hDisabledIcon;
     private readonly Icon _disabledIcon;
+    private readonly nint _hErrorIcon;
+    private readonly Icon _errorIcon;
 
     private AppSettings _settings;
     private ZhuyinConverter? _converter;
@@ -29,6 +33,7 @@ internal sealed class TrayContext : ApplicationContext
     private int _loadGeneration; // 読み込み要求ごとに増やし、古い要求の結果は捨てる
     private bool _loading;
     private bool _busy;
+    private bool _hasError; // 辞書が読み込めない・設定されていない
     private ResultPopup? _popup;
 
     public TrayContext()
@@ -36,6 +41,7 @@ internal sealed class TrayContext : ApplicationContext
         _settings = AppSettings.Load();
         (_icon, _hIcon) = CreateTrayIcon(IconBackColor, IconForeColor);
         (_disabledIcon, _hDisabledIcon) = CreateTrayIcon(DisabledIconBackColor, DisabledIconForeColor);
+        (_errorIcon, _hErrorIcon) = CreateTrayIcon(ErrorIconBackColor, ErrorIconForeColor);
 
         _enabledItem = new ToolStripMenuItem("有効(&E)") { Checked = _settings.Enabled, CheckOnClick = true };
         _enabledItem.CheckedChanged += (_, _) =>
@@ -60,11 +66,11 @@ internal sealed class TrayContext : ApplicationContext
 
         _notifyIcon = new NotifyIcon
         {
-            Icon = _settings.Enabled ? _icon : _disabledIcon,
             Text = "Duyin",
             ContextMenuStrip = menu,
-            Visible = true,
         };
+        UpdateIcon();
+        _notifyIcon.Visible = true;
         // 左ダブルクリックで有効・無効を切り替える（アイコンと設定は CheckedChanged で更新される）
         _notifyIcon.MouseDoubleClick += (_, e) =>
         {
@@ -139,9 +145,16 @@ internal sealed class TrayContext : ApplicationContext
         _notifyIcon.ShowBalloonTip(2000, "Duyin", "設定を再読み込みしました。", ToolTipIcon.Info);
     }
 
-    /// <summary>トレイアイコンのツールチップ。通常は「Duyin」だけにし、問題があるときだけ状態を添える。</summary>
-    private void SetStatus(string? status) =>
+    /// <summary>
+    /// トレイアイコンのツールチップとアイコンを更新する。
+    /// ツールチップは通常「Duyin」だけにし、読み込み中やエラーのときだけ状態を添える。
+    /// </summary>
+    private void SetStatus(string? status, bool isError = false)
+    {
         _notifyIcon.Text = Truncate(status == null ? "Duyin" : $"Duyin - {status}", 127);
+        _hasError = isError;
+        UpdateIcon();
+    }
 
     // ---- 辞書 ----
 
@@ -175,7 +188,7 @@ internal sealed class TrayContext : ApplicationContext
             if (generation != _loadGeneration) return; // より新しい読み込みが始まっている
             // ここでファイルを選び直せるよう、ダイアログを出す前に読み込み中の状態を解除する
             _loading = false;
-            SetStatus(_converter != null ? "辞書が読み込めません（前の辞書を使用中）" : "辞書が読み込めません");
+            SetStatus(_converter != null ? "辞書が読み込めません（前の辞書を使用中）" : "辞書が読み込めません", isError: true);
             MessageBox.Show($"辞書ファイルを読み込めませんでした。\n\n{path}\n\n{ex.Message}",
                 "Duyin", MessageBoxButtons.OK, MessageBoxIcon.Error);
             if (_converter == null) PromptForDictionary();
@@ -189,7 +202,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private void PromptForDictionary()
     {
-        SetStatus("辞書が設定されていません");
+        SetStatus("辞書が設定されていません", isError: true);
         var select = new TaskDialogButton("ファイルを選択...");
         var download = new TaskDialogButton("ダウンロードページを開く") { AllowCloseDialog = false };
         download.Click += (_, _) => OpenDownloadPage();
@@ -334,11 +347,14 @@ internal sealed class TrayContext : ApplicationContext
         NativeMethods.DestroyIcon(_hIcon);
         _disabledIcon.Dispose();
         NativeMethods.DestroyIcon(_hDisabledIcon);
+        _errorIcon.Dispose();
+        NativeMethods.DestroyIcon(_hErrorIcon);
         base.ExitThreadCore();
     }
 
-    /// <summary>有効・無効に合わせてトレイアイコンを切り替える。</summary>
-    private void UpdateIcon() => _notifyIcon.Icon = _enabledItem.Checked ? _icon : _disabledIcon;
+    /// <summary>状態に合わせてトレイアイコンを切り替える。エラーは有効・無効より優先して示す。</summary>
+    private void UpdateIcon() =>
+        _notifyIcon.Icon = _hasError ? _errorIcon : _enabledItem.Checked ? _icon : _disabledIcon;
 
     /// <summary>トレイ用アイコン（角丸の背景に「讀」）を描画する。表示倍率に合わせた大きさで作る。</summary>
     private static (Icon Icon, nint Handle) CreateTrayIcon(Color backColor, Color foreColor)
