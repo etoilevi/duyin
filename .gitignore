@@ -481,6 +481,6 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Dictionary data (CC BY-ND 3.0 TW, download separately)
-dict/*.xlsx
-dict/*.zip
+# Dictionary data (CC BY-ND 3.0 TW, not distributed; download separately)
+dict_concised*.xlsx
+dict_concised*.zip
