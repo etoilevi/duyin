@@ -76,8 +76,8 @@
     "fontSize": 14,
     "maxWidth": 560,               // 本文の最大幅（px）。超えると折り返し
     "maxHeight": 320,              // 本文の最大高さ（px）。超えるとスクロール
-    "paddingHorizontal": 6,        // 左右の余白（px）
-    "paddingVertical": 2,          // 上下の余白（px）
+    "paddingHorizontal": 6,        // 左右の余白（100% 表示での px。表示倍率に合わせて拡大）
+    "paddingVertical": 2,          // 上下の余白（同上）
     "backColor": "#FFFFFF",
     "borderColor": "#919191",
     "showOriginal": true,          // 注音の上に元の漢字を小さく表示するか

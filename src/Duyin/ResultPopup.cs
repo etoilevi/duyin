@@ -32,9 +32,10 @@ internal sealed class ResultPopup : Form
         TopMost = true;
         KeyPreview = true;
         BackColor = backColor;
-        // 1px は枠線
-        int horizontal = 1 + settings.PaddingHorizontal;
-        int vertical = 1 + settings.PaddingVertical;
+        // 余白は 100%（96 DPI）のときのピクセル数として、表示倍率に合わせて拡大する。1px は枠線
+        float scale = DeviceDpi / 96f;
+        int horizontal = 1 + (int)Math.Round(settings.PaddingHorizontal * scale);
+        int vertical = 1 + (int)Math.Round(settings.PaddingVertical * scale);
         Padding = new Padding(horizontal, vertical, horizontal, vertical);
 
         _font = CreateFont(settings.Fonts, settings.FontSize);
