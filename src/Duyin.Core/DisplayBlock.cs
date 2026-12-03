@@ -42,7 +42,7 @@ public static class DisplayBlockBuilder
                 var e = StringInfo.GetTextElementEnumerator(seg.Text);
                 while (e.MoveNext())
                 {
-                    blocks.Add(new DisplayBlock(null, [new TextRun(e.GetTextElement(), null)]));
+                    blocks.Add(new DisplayBlock(null, [new TextRun(e.GetTextElement(), null, IsUnknown: true)]));
                 }
                 prev = seg;
                 continue;

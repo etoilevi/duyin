@@ -3,7 +3,8 @@ using Duyin.Core;
 namespace Duyin;
 
 /// <summary>声調ごとの表示色。設定ファイルの toneColors から作る。</summary>
-internal sealed record ToneColors(Color First, Color Second, Color Third, Color Fourth, Color Neutral, Color Other)
+internal sealed record ToneColors(Color First, Color Second, Color Third, Color Fourth, Color Neutral,
+                                  Color Separator, Color Unknown)
 {
     public static ToneColors FromSettings(AppSettings.ToneColorSettings s)
     {
@@ -14,16 +15,17 @@ internal sealed record ToneColors(Color First, Color Second, Color Third, Color 
             AppSettings.ParseColor(s.Third, d.Third),
             AppSettings.ParseColor(s.Fourth, d.Fourth),
             AppSettings.ParseColor(s.Neutral, d.Neutral),
-            AppSettings.ParseColor(s.Other, d.Other));
+            AppSettings.ParseColor(s.Separator, d.Separator),
+            AppSettings.ParseColor(s.Unknown, d.Unknown));
     }
 
-    public Color For(ZhuyinTone? tone) => tone switch
+    public Color For(TextRun run) => run.Tone switch
     {
         ZhuyinTone.First => First,
         ZhuyinTone.Second => Second,
         ZhuyinTone.Third => Third,
         ZhuyinTone.Fourth => Fourth,
         ZhuyinTone.Neutral => Neutral,
-        _ => Other,
+        _ => run.IsUnknown ? Unknown : Separator,
     };
 }

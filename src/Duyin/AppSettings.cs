@@ -86,7 +86,8 @@ internal sealed class AppSettings
         public string Third { get; set; } = "#1157CE";   // 三聲: 青
         public string Fourth { get; set; } = "#7438D2";  // 四聲: 紫
         public string Neutral { get; set; } = "#5E5E5E"; // 輕聲: 灰
-        public string Other { get; set; } = "#C7C7C7";   // 注音以外（区切り・括弧・原文）
+        public string Separator { get; set; } = "#919191"; // 複数候補の括弧・区切り（「（」「／」「）」）や読みの中の「，」
+        public string Unknown { get; set; } = "#C7C7C7";   // 辞書に見つからなかった文字（そのまま表示する原文）
     }
 
     /// <summary>設定を読み込む。ファイルがなければ既定値で作成する。</summary>

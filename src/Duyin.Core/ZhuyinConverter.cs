@@ -105,7 +105,7 @@ public sealed class ZhuyinConverter(ZhuyinDictionary dictionary)
             }
             else
             {
-                runs.Add(new TextRun(seg.Text, null));
+                runs.Add(new TextRun(seg.Text, null, IsUnknown: true));
             }
             prev = seg;
         }

@@ -15,8 +15,11 @@ public enum ZhuyinTone
     Neutral = 5,
 }
 
-/// <summary>表示用の断片。Tone が null なら注音ではない（区切り・括弧・原文など）。</summary>
-public sealed record TextRun(string Text, ZhuyinTone? Tone);
+/// <summary>
+/// 表示用の断片。Tone が null なら注音ではない（区切り・括弧など）。
+/// IsUnknown は辞書に見つからなかった原文（そのまま出力する文字）。
+/// </summary>
+public sealed record TextRun(string Text, ZhuyinTone? Tone, bool IsUnknown = false);
 
 public static class ZhuyinToneHelper
 {

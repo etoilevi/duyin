@@ -87,7 +87,9 @@
   },
   "toneColors": {                  // 声調ごとの色（#RRGGBB または色名）
     "first": "#B3251E", "second": "#006C35", "third": "#1157CE",
-    "fourth": "#7438D2", "neutral": "#5E5E5E", "other": "#C7C7C7"
+    "fourth": "#7438D2", "neutral": "#5E5E5E",
+    "separator": "#919191",        // 複数候補の括弧・区切り
+    "unknown": "#C7C7C7"           // 辞書に見つからなかった文字
   }
 }
 ```

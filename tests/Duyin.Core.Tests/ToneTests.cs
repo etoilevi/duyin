@@ -36,7 +36,7 @@ public class ToneTests
             new TextRun("／", null),
             new TextRun("ㄓㄤˇ", ZhuyinTone.Third),
             new TextRun("）", null),
-            new TextRun("。", null),
+            new TextRun("。", null, IsUnknown: true),
             new TextRun("˙ㄇㄣ", ZhuyinTone.Neutral),
         ], runs);
         Assert.Equal(conv.Convert("銀行長。們"), string.Concat(runs.Select(r => r.Text)));

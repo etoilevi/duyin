@@ -150,7 +150,7 @@ internal sealed class ZhuyinView : Control
             {
                 var run = p.Block.Runs[i];
                 var r = new Rectangle(x, y, p.RunWidths[i], b.Height - _annotationHeight);
-                TextRenderer.DrawText(e.Graphics, DisplayText(run.Text), _font, r, _colors.For(run.Tone), Flags);
+                TextRenderer.DrawText(e.Graphics, DisplayText(run.Text), _font, r, _colors.For(run), Flags);
                 x += p.RunWidths[i];
             }
         }
