@@ -74,6 +74,9 @@ internal sealed class AppSettings
         public bool ShowOriginal { get; set; } = true;
         public float OriginalFontSize { get; set; } = 9f;
         public string OriginalColor { get; set; } = "#919191";
+
+        /// <summary>辞書と一致した語の範囲を、元の漢字の下に線で示すか（showOriginal が true のときのみ）。</summary>
+        public bool ShowWordUnderline { get; set; } = true;
     }
 
     public sealed class ToneColorSettings

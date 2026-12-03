@@ -5,8 +5,9 @@ namespace Duyin.Core;
 /// <summary>
 /// 表示の単位。折り返しでは分割しない。
 /// Annotation は注音の上に小さく添える元の文字（null なら添えない）。
+/// Word は辞書と一致した語の通し番号（同じ語のブロックは同じ値）。語に属さないブロックは null。
 /// </summary>
-public sealed record DisplayBlock(string? Annotation, IReadOnlyList<TextRun> Runs)
+public sealed record DisplayBlock(string? Annotation, IReadOnlyList<TextRun> Runs, int? Word = null)
 {
     public string Text => string.Concat(Runs.Select(r => r.Text));
 
@@ -32,6 +33,7 @@ public static class DisplayBlockBuilder
         format ??= CandidateFormat.Default;
         var blocks = new List<DisplayBlock>();
         Segment? prev = null;
+        int word = -1;
 
         foreach (var seg in segments)
         {
@@ -51,7 +53,8 @@ public static class DisplayBlockBuilder
                 blocks.Add(new DisplayBlock(null, [new TextRun(ZhuyinDictionary.SyllableSeparator.ToString(), null)]));
             }
 
-            if (seg.Readings.Count == 1 && TryAlignPerCharacter(seg.Text, seg.Readings[0], blocks))
+            word++;
+            if (seg.Readings.Count == 1 && TryAlignPerCharacter(seg.Text, seg.Readings[0], word, blocks))
             {
                 prev = seg;
                 continue;
@@ -73,7 +76,7 @@ public static class DisplayBlockBuilder
                 }
                 runs.Add(new TextRun(format.Close, null));
             }
-            blocks.Add(new DisplayBlock(seg.Text, runs));
+            blocks.Add(new DisplayBlock(seg.Text, runs, word));
             prev = seg;
         }
         return blocks;
@@ -81,9 +84,9 @@ public static class DisplayBlockBuilder
 
     /// <summary>
     /// 読みの音節（と「，」）が語の文字と 1 対 1 に対応する場合、1 文字ずつのブロックを追加する。
-    /// 音節の間の全角スペースは区切りブロックにする。対応しなければ何もせず false を返す。
+    /// 音節の間の全角スペースも同じ語のブロックにする。対応しなければ何もせず false を返す。
     /// </summary>
-    private static bool TryAlignPerCharacter(string word, string reading, List<DisplayBlock> blocks)
+    private static bool TryAlignPerCharacter(string word, string reading, int wordIndex, List<DisplayBlock> blocks)
     {
         var runs = ZhuyinToneHelper.SplitReading(reading).ToList();
         var units = runs.Where(r => r.Text != ZhuyinDictionary.SyllableSeparator.ToString()).ToList();
@@ -104,12 +107,12 @@ public static class DisplayBlockBuilder
         {
             if (run.Text == ZhuyinDictionary.SyllableSeparator.ToString())
             {
-                blocks.Add(new DisplayBlock(null, [run]));
+                blocks.Add(new DisplayBlock(null, [run], wordIndex));
             }
             else
             {
                 string ch = chars[ci++];
-                blocks.Add(new DisplayBlock(ch == "，" ? null : ch, [run]));
+                blocks.Add(new DisplayBlock(ch == "，" ? null : ch, [run], wordIndex));
             }
         }
         return true;

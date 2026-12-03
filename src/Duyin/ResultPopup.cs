@@ -41,7 +41,8 @@ internal sealed class ResultPopup : Form
         _font = CreateFont(settings.Fonts, settings.FontSize);
         _annotationFont = settings.ShowOriginal ? CreateFont(settings.Fonts, settings.OriginalFontSize) : null;
         var annotationColor = AppSettings.ParseColor(settings.OriginalColor, defaults.OriginalColor);
-        _view = new ZhuyinView(blocks, _font, _annotationFont, annotationColor, colors, settings.MaxWidth)
+        _view = new ZhuyinView(blocks, _font, _annotationFont, annotationColor, settings.ShowWordUnderline,
+                               colors, settings.MaxWidth)
         {
             BackColor = backColor,
         };

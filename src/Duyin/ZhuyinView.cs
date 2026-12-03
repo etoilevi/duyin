@@ -4,7 +4,7 @@ namespace Duyin;
 
 /// <summary>
 /// 声調で色分けした注音を、指定フォントで直接描画するコントロール。
-/// 元の漢字を注音の上に小さく添えることもできる。
+/// 元の漢字を注音の上に小さく添え、辞書と一致した語の範囲をその下の線で示すこともできる。
 /// </summary>
 /// <remarks>
 /// RichTextBox は東アジアの文字に対して自動でフォントを差し替える（IMF_AUTOFONT）ため、
@@ -25,10 +25,13 @@ internal sealed class ZhuyinView : Control
     private readonly ToneColors _colors;
     private readonly Color _annotationColor;
     private readonly int _annotationHeight;
+    private readonly bool _wordUnderline;
+    private readonly int _underlineThickness;
 
     /// <param name="annotationFont">元の漢字用のフォント。null なら元の漢字を表示しない。</param>
+    /// <param name="wordUnderline">元の漢字の下に、辞書と一致した語ごとの線を引くか。</param>
     public ZhuyinView(IReadOnlyList<DisplayBlock> blocks, Font font, Font? annotationFont, Color annotationColor,
-                      ToneColors colors, int maxWidth)
+                      bool wordUnderline, ToneColors colors, int maxWidth)
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                  | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
@@ -40,6 +43,13 @@ internal sealed class ZhuyinView : Control
         _annotationHeight = annotationFont != null
             ? Math.Max(annotationFont.Height, TextRenderer.MeasureText("國", annotationFont, Size.Empty, Flags).Height)
             : 0;
+        _wordUnderline = wordUnderline && annotationFont != null;
+        if (_wordUnderline)
+        {
+            // 線（表示倍率に合わせた太さ）と、その上下のすき間の分だけ上段を高くする
+            _underlineThickness = Math.Max(1, (int)Math.Round(DeviceDpi / 96f));
+            _annotationHeight += _underlineThickness * 3;
+        }
         PlainText = string.Concat(blocks.Select(b => b.Text));
         Size = LayoutBlocks(blocks, maxWidth);
     }
@@ -87,9 +97,40 @@ internal sealed class ZhuyinView : Control
 
     private static string DisplayText(string s) => s == "\t" ? " " : s;
 
+    /// <summary>
+    /// 辞書と一致した語ごとに、元の漢字の下へ線を引く。同じ語の連続したブロックを 1 本の線にし、
+    /// 折り返しで行が分かれた場合は行ごとに引く。線の両端は少し内側に寄せて、隣の語の線と離す。
+    /// </summary>
+    private void DrawWordUnderlines(Graphics g)
+    {
+        using var brush = new SolidBrush(_annotationColor);
+        int inset = _underlineThickness;
+        int i = 0;
+        while (i < _placed.Count)
+        {
+            var first = _placed[i];
+            if (first.Block.Word is not { } word)
+            {
+                i++;
+                continue;
+            }
+            int j = i;
+            while (j + 1 < _placed.Count && _placed[j + 1].Block.Word == word && _placed[j + 1].Bounds.Y == first.Bounds.Y)
+            {
+                j++;
+            }
+            int left = first.Bounds.Left + inset;
+            int right = _placed[j].Bounds.Right - inset;
+            int y = first.Bounds.Y + _annotationHeight - _underlineThickness * 2;
+            if (right > left) g.FillRectangle(brush, left, y, right - left, _underlineThickness);
+            i = j + 1;
+        }
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(BackColor);
+        if (_wordUnderline) DrawWordUnderlines(e.Graphics);
         foreach (var p in _placed)
         {
             var b = p.Bounds;

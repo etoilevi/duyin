@@ -79,6 +79,22 @@ public class DisplayBlockTests
         Assert.False(blocks[1].IsWhiteSpace);
     }
 
+    [Fact]
+    public void BlocksOfSameWordShareWordIndex()
+    {
+        var blocks = DisplayBlockBuilder.Build(Converter().Segment("銀行長。東西"));
+        Assert.Equal(
+        [
+            ("銀", 0),
+            (null, 0),     // 語の中の音節の区切り
+            ("行", 0),
+            (null, null),  // 語と語の区切り
+            ("長", 1),
+            (null, null),  // 辞書にない文字
+            ("東西", 2),
+        ], blocks.Select(b => (b.Annotation, b.Word)).ToList());
+    }
+
     [Theory]
     [InlineData("銀行長。東西\n頭兒ABC彼此，此我")]
     [InlineData("")]
