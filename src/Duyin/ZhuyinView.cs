@@ -46,9 +46,9 @@ internal sealed class ZhuyinView : Control
         _wordUnderline = wordUnderline && annotationFont != null;
         if (_wordUnderline)
         {
-            // 線（表示倍率に合わせた太さ）と、その上下のすき間の分だけ上段を高くする
+            // 線（表示倍率に合わせた太さ）の分だけ上段を高くする。すき間は空けない
             _underlineThickness = Math.Max(1, (int)Math.Round(DeviceDpi / 96f));
-            _annotationHeight += _underlineThickness * 3;
+            _annotationHeight += _underlineThickness;
         }
         PlainText = string.Concat(blocks.Select(b => b.Text));
         Size = LayoutBlocks(blocks, maxWidth);
@@ -121,7 +121,7 @@ internal sealed class ZhuyinView : Control
             }
             int left = first.Bounds.Left + inset;
             int right = _placed[j].Bounds.Right - inset;
-            int y = first.Bounds.Y + _annotationHeight - _underlineThickness * 2;
+            int y = first.Bounds.Y + _annotationHeight - _underlineThickness; // 上段の一番下
             if (right > left) g.FillRectangle(brush, left, y, right - left, _underlineThickness);
             i = j + 1;
         }
