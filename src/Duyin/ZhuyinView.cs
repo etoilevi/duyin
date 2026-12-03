@@ -60,15 +60,21 @@ internal sealed class ZhuyinView : Control
     /// <summary>表示している注音の文字列（コピー用。元の漢字は含まない）。</summary>
     public string PlainText { get; }
 
-    /// <summary>ブロック単位で左から並べ、幅を超えたら折り返す。改行ブロックでは改行する。</summary>
+    /// <summary>
+    /// ブロック単位で左から並べ、幅を超えたら折り返す。改行ブロックでは改行する。
+    /// 辞書と一致した語は途中で折り返さず、語ごと次の行に送る（語が 1 行に収まらない場合だけ語の途中で折り返す）。
+    /// </summary>
     private Size LayoutBlocks(IReadOnlyList<DisplayBlock> blocks, int maxWidth)
     {
         int mainHeight = Math.Max(_font.Height, TextRenderer.MeasureText("ㄅˊ", _font, Size.Empty, Flags).Height);
         int lineHeight = _annotationHeight + mainHeight;
+
+        var measured = blocks.Select(Measure).ToList();
         int x = 0, y = 0, contentWidth = 0;
 
-        foreach (var block in blocks)
+        for (int i = 0; i < measured.Count; i++)
         {
+            var (block, runWidths, runsWidth, annotationWidth, w) = measured[i];
             if (block.IsLineBreak)
             {
                 x = 0;
@@ -76,16 +82,17 @@ internal sealed class ZhuyinView : Control
                 continue;
             }
 
-            int[] runWidths = block.Runs
-                .Select(r => IsSyllableGap(r)
-                    ? _syllableGapWidth
-                    : TextRenderer.MeasureText(DisplayText(r.Text), _font, Size.Empty, Flags).Width)
-                .ToArray();
-            int runsWidth = runWidths.Sum();
-            int annotationWidth = _annotationFont != null && block.Annotation != null
-                ? TextRenderer.MeasureText(block.Annotation, _annotationFont, Size.Empty, Flags).Width
-                : 0;
-            int w = Math.Max(runsWidth, annotationWidth);
+            // 語の先頭では語全体の幅で折り返しを判断する
+            if (x > 0 && block.Word is { } word && (i == 0 || measured[i - 1].Block.Word != word))
+            {
+                int wordWidth = 0;
+                for (int j = i; j < measured.Count && measured[j].Block.Word == word; j++) wordWidth += measured[j].Width;
+                if (x + wordWidth > maxWidth && wordWidth <= maxWidth)
+                {
+                    x = 0;
+                    y += lineHeight;
+                }
+            }
 
             if (x > 0 && x + w > maxWidth)
             {
@@ -98,6 +105,21 @@ internal sealed class ZhuyinView : Control
             contentWidth = Math.Max(contentWidth, x);
         }
         return new Size(Math.Max(contentWidth, 1), y + lineHeight);
+    }
+
+    private (DisplayBlock Block, int[] RunWidths, int RunsWidth, int AnnotationWidth, int Width) Measure(DisplayBlock block)
+    {
+        if (block.IsLineBreak) return (block, [], 0, 0, 0);
+        int[] runWidths = block.Runs
+            .Select(r => IsSyllableGap(r)
+                ? _syllableGapWidth
+                : TextRenderer.MeasureText(DisplayText(r.Text), _font, Size.Empty, Flags).Width)
+            .ToArray();
+        int runsWidth = runWidths.Sum();
+        int annotationWidth = _annotationFont != null && block.Annotation != null
+            ? TextRenderer.MeasureText(block.Annotation, _annotationFont, Size.Empty, Flags).Width
+            : 0;
+        return (block, runWidths, runsWidth, annotationWidth, Math.Max(runsWidth, annotationWidth));
     }
 
     private static string DisplayText(string s) => s == "\t" ? " " : s;
@@ -128,8 +150,11 @@ internal sealed class ZhuyinView : Control
             {
                 j++;
             }
-            int left = first.Bounds.Left + inset;
-            int right = _placed[j].Bounds.Right - inset;
+            // 語が 1 行に収まらず折り返した場合、続きのある側の端は内側に寄せず、つながっていることを示す
+            bool continuesFromPrevious = i > 0 && _placed[i - 1].Block.Word == word;
+            bool continuesToNext = j + 1 < _placed.Count && _placed[j + 1].Block.Word == word;
+            int left = first.Bounds.Left + (continuesFromPrevious ? 0 : inset);
+            int right = _placed[j].Bounds.Right - (continuesToNext ? 0 : inset);
             int y = first.Bounds.Y + _annotationHeight - _underlineThickness; // 上段の一番下
             if (right > left) g.FillRectangle(brush, left, y, right - left, _underlineThickness);
             i = j + 1;
