@@ -67,6 +67,12 @@ internal sealed class AppSettings
         /// <summary>本文と枠の間の余白（ピクセル）。左右と上下で別に指定する。</summary>
         public int PaddingHorizontal { get; set; } = 6;
         public int PaddingVertical { get; set; } = 2;
+
+        /// <summary>
+        /// 音節の間（辞書の読みの全角スペース）の表示幅。文字 1 字分の幅に対する比率で、0 で詰め、1 で全角スペースと同じ。
+        /// コピーする文字列には影響しない（全角スペースのまま）。
+        /// </summary>
+        public float SyllableGap { get; set; } = 0.25f;
         public string BackColor { get; set; } = "#FFFFFF";
         public string BorderColor { get; set; } = "#919191";
 
@@ -149,6 +155,7 @@ internal sealed class AppSettings
         Popup.MaxHeight = Math.Clamp(Popup.MaxHeight, 30, 4000);
         Popup.PaddingHorizontal = Math.Clamp(Popup.PaddingHorizontal, 0, 50);
         Popup.PaddingVertical = Math.Clamp(Popup.PaddingVertical, 0, 50);
+        Popup.SyllableGap = float.IsFinite(Popup.SyllableGap) ? Math.Clamp(Popup.SyllableGap, 0f, 2f) : defaultPopup.SyllableGap;
     }
 
     /// <summary>"#RRGGBB" や色名を Color に変換する。不正な値なら既定色を使う。</summary>

@@ -78,6 +78,7 @@
     "maxHeight": 320,              // 本文の最大高さ（px）。超えるとスクロール
     "paddingHorizontal": 6,        // 左右の余白（100% 表示での px。表示倍率に合わせて拡大）
     "paddingVertical": 2,          // 上下の余白（同上）
+    "syllableGap": 0.25,           // 音節の間のすき間（文字幅に対する比率。0 で詰め、1 で全角スペース。コピーには影響しない）
     "backColor": "#FFFFFF",
     "borderColor": "#919191",
     "showOriginal": true,          // 注音の上に元の漢字を小さく表示するか

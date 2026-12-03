@@ -27,11 +27,13 @@ internal sealed class ZhuyinView : Control
     private readonly int _annotationHeight;
     private readonly bool _wordUnderline;
     private readonly int _underlineThickness;
+    private readonly int _syllableGapWidth;
 
     /// <param name="annotationFont">元の漢字用のフォント。null なら元の漢字を表示しない。</param>
     /// <param name="wordUnderline">元の漢字の下に、辞書と一致した語ごとの線を引くか。</param>
+    /// <param name="syllableGap">音節の間の全角スペースの表示幅（文字 1 字分の幅に対する比率）。</param>
     public ZhuyinView(IReadOnlyList<DisplayBlock> blocks, Font font, Font? annotationFont, Color annotationColor,
-                      bool wordUnderline, ToneColors colors, int maxWidth)
+                      bool wordUnderline, float syllableGap, ToneColors colors, int maxWidth)
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                  | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
@@ -43,6 +45,7 @@ internal sealed class ZhuyinView : Control
         _annotationHeight = annotationFont != null
             ? Math.Max(annotationFont.Height, TextRenderer.MeasureText("國", annotationFont, Size.Empty, Flags).Height)
             : 0;
+        _syllableGapWidth = (int)Math.Round(TextRenderer.MeasureText("國", font, Size.Empty, Flags).Width * syllableGap);
         _wordUnderline = wordUnderline && annotationFont != null;
         if (_wordUnderline)
         {
@@ -74,7 +77,9 @@ internal sealed class ZhuyinView : Control
             }
 
             int[] runWidths = block.Runs
-                .Select(r => TextRenderer.MeasureText(DisplayText(r.Text), _font, Size.Empty, Flags).Width)
+                .Select(r => IsSyllableGap(r)
+                    ? _syllableGapWidth
+                    : TextRenderer.MeasureText(DisplayText(r.Text), _font, Size.Empty, Flags).Width)
                 .ToArray();
             int runsWidth = runWidths.Sum();
             int annotationWidth = _annotationFont != null && block.Annotation != null
@@ -96,6 +101,10 @@ internal sealed class ZhuyinView : Control
     }
 
     private static string DisplayText(string s) => s == "\t" ? " " : s;
+
+    /// <summary>辞書の読みの音節の区切り（全角スペース）。表示では設定した幅のすき間にする。</summary>
+    private static bool IsSyllableGap(TextRun run) =>
+        run is { Tone: null, IsUnknown: false } && run.Text == ZhuyinDictionary.SyllableSeparator.ToString();
 
     /// <summary>
     /// 辞書と一致した語ごとに、元の漢字の下へ線を引く。同じ語の連続したブロックを 1 本の線にし、
@@ -149,6 +158,11 @@ internal sealed class ZhuyinView : Control
             for (int i = 0; i < p.Block.Runs.Count; i++)
             {
                 var run = p.Block.Runs[i];
+                if (IsSyllableGap(run))
+                {
+                    x += p.RunWidths[i];
+                    continue;
+                }
                 var r = new Rectangle(x, y, p.RunWidths[i], b.Height - _annotationHeight);
                 TextRenderer.DrawText(e.Graphics, DisplayText(run.Text), _font, r, _colors.For(run), Flags);
                 x += p.RunWidths[i];
