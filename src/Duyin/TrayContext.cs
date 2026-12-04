@@ -14,8 +14,8 @@ internal sealed class TrayContext : ApplicationContext
     private static readonly Color IconForeColor = Color.White;
     private static readonly Color DisabledIconBackColor = Color.FromArgb(0x8A, 0x8A, 0x8A);
     private static readonly Color DisabledIconForeColor = Color.FromArgb(0xD6, 0xD6, 0xD6);
-    private static readonly Color SinglePressIconBackColor = Color.FromArgb(0x00, 0x79, 0x6B);
-    private static readonly Color SinglePressIconForeColor = Color.FromArgb(0xFF, 0xD5, 0x4F);
+    private static readonly Color SinglePressIconBackColor = Color.FromArgb(0x14, 0xB8, 0xA6);
+    private static readonly Color SinglePressIconForeColor = Color.FromArgb(0xFF, 0xF1, 0x76);
     private static readonly Color ErrorIconBackColor = Color.FromArgb(0xE6, 0x4A, 0x19);
     private static readonly Color ErrorIconForeColor = Color.White;
 
