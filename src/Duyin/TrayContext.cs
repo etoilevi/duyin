@@ -8,16 +8,15 @@ namespace Duyin;
 /// <summary>タスクトレイに常駐し、Ctrl+C 2 回押し（設定により 1 回）で選択文字列の注音を表示する。</summary>
 internal sealed class TrayContext : ApplicationContext
 {
-    // 有効時は青地に白（Ctrl+C 1 回モードでは青緑の地に黄色。字の面積が大きいので字の色でも区別する）、無効時は灰色地に薄い灰色（目立たないように）、
-    // エラー時は赤橙の地に白
-    private static readonly Color IconBackColor = Color.FromArgb(0x15, 0x65, 0xC0);
+    // 2 回モードは青地、1 回モードは緑地、エラーは赤地（いずれも白い字）。無効は濃い灰色の地に薄い灰色の字（目立たないように）
+    private static readonly Color IconBackColor = Color.FromArgb(0x11, 0x57, 0xCE);
     private static readonly Color IconForeColor = Color.White;
-    private static readonly Color DisabledIconBackColor = Color.FromArgb(0x8A, 0x8A, 0x8A);
-    private static readonly Color DisabledIconForeColor = Color.FromArgb(0xD6, 0xD6, 0xD6);
-    private static readonly Color SinglePressIconBackColor = Color.FromArgb(0x14, 0xB8, 0xA6);
-    private static readonly Color SinglePressIconForeColor = Color.FromArgb(0xFF, 0xF1, 0x76);
-    private static readonly Color ErrorIconBackColor = Color.FromArgb(0xE6, 0x4A, 0x19);
+    private static readonly Color SinglePressIconBackColor = Color.FromArgb(0x00, 0x6C, 0x35);
+    private static readonly Color SinglePressIconForeColor = Color.White;
+    private static readonly Color ErrorIconBackColor = Color.FromArgb(0xB3, 0x25, 0x1E);
     private static readonly Color ErrorIconForeColor = Color.White;
+    private static readonly Color DisabledIconBackColor = Color.FromArgb(0x5E, 0x5E, 0x5E);
+    private static readonly Color DisabledIconForeColor = Color.FromArgb(0xC7, 0xC7, 0xC7);
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _enabledItem;
