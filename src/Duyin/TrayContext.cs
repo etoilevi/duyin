@@ -8,15 +8,14 @@ namespace Duyin;
 /// <summary>タスクトレイに常駐し、Ctrl+C 2 回押し（設定により 1 回）で選択文字列の注音を表示する。</summary>
 internal sealed class TrayContext : ApplicationContext
 {
-    // 2 回モードは青地、1 回モードは緑地、エラーは赤地（いずれも白い字）。無効は濃い灰色の地に薄い灰色の字（目立たないように）
-    private static readonly Color IconBackColor = Color.FromArgb(0x11, 0x57, 0xCE);
-    private static readonly Color IconForeColor = Color.White;
-    private static readonly Color SinglePressIconBackColor = Color.FromArgb(0x00, 0x6C, 0x35);
-    private static readonly Color SinglePressIconForeColor = Color.White;
-    private static readonly Color ErrorIconBackColor = Color.FromArgb(0xB3, 0x25, 0x1E);
-    private static readonly Color ErrorIconForeColor = Color.White;
-    private static readonly Color DisabledIconBackColor = Color.FromArgb(0x5E, 0x5E, 0x5E);
-    private static readonly Color DisabledIconForeColor = Color.FromArgb(0xC7, 0xC7, 0xC7);
+    // 白地（薄い灰色の枠）に、状態ごとの色の字（ポップアップの声調の色に合わせる）。
+    // 字がアイコンの大半を占めるので、字の色で状態を示す。無効は背景なしの灰色の字（目立たないように）
+    private static readonly Color IconBackColor = Color.White;
+    private static readonly Color IconBorderColor = Color.FromArgb(0xC7, 0xC7, 0xC7);
+    private static readonly Color DoublePressIconForeColor = Color.FromArgb(0x11, 0x57, 0xCE);
+    private static readonly Color SinglePressIconForeColor = Color.FromArgb(0x00, 0x6C, 0x35);
+    private static readonly Color ErrorIconForeColor = Color.FromArgb(0xB3, 0x25, 0x1E);
+    private static readonly Color DisabledIconForeColor = Color.FromArgb(0x91, 0x91, 0x91);
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _enabledItem;
@@ -44,10 +43,10 @@ internal sealed class TrayContext : ApplicationContext
     public TrayContext()
     {
         _settings = AppSettings.Load();
-        (_icon, _hIcon) = CreateTrayIcon(IconBackColor, IconForeColor);
-        (_disabledIcon, _hDisabledIcon) = CreateTrayIcon(DisabledIconBackColor, DisabledIconForeColor);
-        (_singlePressIcon, _hSinglePressIcon) = CreateTrayIcon(SinglePressIconBackColor, SinglePressIconForeColor);
-        (_errorIcon, _hErrorIcon) = CreateTrayIcon(ErrorIconBackColor, ErrorIconForeColor);
+        (_icon, _hIcon) = CreateTrayIcon(DoublePressIconForeColor, withBackground: true);
+        (_disabledIcon, _hDisabledIcon) = CreateTrayIcon(DisabledIconForeColor, withBackground: false);
+        (_singlePressIcon, _hSinglePressIcon) = CreateTrayIcon(SinglePressIconForeColor, withBackground: true);
+        (_errorIcon, _hErrorIcon) = CreateTrayIcon(ErrorIconForeColor, withBackground: true);
 
         _enabledItem = new ToolStripMenuItem("有効(&E)") { Checked = _settings.Enabled, CheckOnClick = true };
         _enabledItem.CheckedChanged += (_, _) =>
@@ -391,7 +390,8 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     /// <summary>トレイ用アイコン（角丸の背景に「讀」）を描画する。表示倍率に合わせた大きさで作る。</summary>
-    private static (Icon Icon, nint Handle) CreateTrayIcon(Color backColor, Color foreColor)
+    /// <param name="withBackground">true なら白い角丸の背景（薄い灰色の枠付き）を描く。false なら字だけ。</param>
+    private static (Icon Icon, nint Handle) CreateTrayIcon(Color foreColor, bool withBackground)
     {
         int size = Math.Max(16, SystemInformation.SmallIconSize.Width);
         using var bmp = new Bitmap(size, size);
@@ -401,15 +401,17 @@ internal sealed class TrayContext : ApplicationContext
             // 整数座標をピクセルの境界にする（既定はピクセルの中心で、背景と文字の中心が 0.5px ずれる）
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.Clear(Color.Transparent);
-            using var path = new GraphicsPath();
-            int r = Math.Max(2, size / 5);
-            path.AddArc(0, 0, r * 2, r * 2, 180, 90);
-            path.AddArc(size - r * 2, 0, r * 2, r * 2, 270, 90);
-            path.AddArc(size - r * 2, size - r * 2, r * 2, r * 2, 0, 90);
-            path.AddArc(0, size - r * 2, r * 2, r * 2, 90, 90);
-            path.CloseFigure();
-            using var bg = new SolidBrush(backColor);
-            g.FillPath(bg, path);
+            if (withBackground)
+            {
+                // 枠線がアイコンの内側に収まるよう、線の太さの半分だけ内側に角丸を描く
+                float border = Math.Max(1, size / 16);
+                float inset = border / 2f;
+                using var path = RoundedRectangle(inset, inset, size - border, size - border, Math.Max(2, size / 5));
+                using var bg = new SolidBrush(IconBackColor);
+                g.FillPath(bg, path);
+                using var pen = new Pen(IconBorderColor, border);
+                g.DrawPath(pen, path);
+            }
 
             // DrawString は行の高さが枠を超えると何も描かないことがあるため、
             // 字形をパスにして、字の外形が枠に収まるよう拡大縮小して塗りつぶす
@@ -428,6 +430,18 @@ internal sealed class TrayContext : ApplicationContext
         }
         nint h = bmp.GetHicon();
         return (Icon.FromHandle(h), h);
+    }
+
+    private static GraphicsPath RoundedRectangle(float x, float y, float width, float height, float radius)
+    {
+        float d = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(x, y, d, d, 180, 90);
+        path.AddArc(x + width - d, y, d, d, 270, 90);
+        path.AddArc(x + width - d, y + height - d, d, d, 0, 90);
+        path.AddArc(x, y + height - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     private static string AppVersion =>
