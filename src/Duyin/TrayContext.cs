@@ -8,13 +8,14 @@ namespace Duyin;
 /// <summary>タスクトレイに常駐し、Ctrl+C 2 回押し（設定により 1 回）で選択文字列の注音を表示する。</summary>
 internal sealed class TrayContext : ApplicationContext
 {
-    // 有効時は青地に白（Ctrl+C 1 回モードでは青緑の地に白）、無効時は灰色地に薄い灰色（目立たないように）、
+    // 有効時は青地に白（Ctrl+C 1 回モードでは青緑の地に黄色。字の面積が大きいので字の色でも区別する）、無効時は灰色地に薄い灰色（目立たないように）、
     // エラー時は赤橙の地に白
     private static readonly Color IconBackColor = Color.FromArgb(0x15, 0x65, 0xC0);
     private static readonly Color IconForeColor = Color.White;
     private static readonly Color DisabledIconBackColor = Color.FromArgb(0x8A, 0x8A, 0x8A);
     private static readonly Color DisabledIconForeColor = Color.FromArgb(0xD6, 0xD6, 0xD6);
     private static readonly Color SinglePressIconBackColor = Color.FromArgb(0x00, 0x79, 0x6B);
+    private static readonly Color SinglePressIconForeColor = Color.FromArgb(0xFF, 0xD5, 0x4F);
     private static readonly Color ErrorIconBackColor = Color.FromArgb(0xE6, 0x4A, 0x19);
     private static readonly Color ErrorIconForeColor = Color.White;
 
@@ -46,7 +47,7 @@ internal sealed class TrayContext : ApplicationContext
         _settings = AppSettings.Load();
         (_icon, _hIcon) = CreateTrayIcon(IconBackColor, IconForeColor);
         (_disabledIcon, _hDisabledIcon) = CreateTrayIcon(DisabledIconBackColor, DisabledIconForeColor);
-        (_singlePressIcon, _hSinglePressIcon) = CreateTrayIcon(SinglePressIconBackColor, IconForeColor);
+        (_singlePressIcon, _hSinglePressIcon) = CreateTrayIcon(SinglePressIconBackColor, SinglePressIconForeColor);
         (_errorIcon, _hErrorIcon) = CreateTrayIcon(ErrorIconBackColor, ErrorIconForeColor);
 
         _enabledItem = new ToolStripMenuItem("有効(&E)") { Checked = _settings.Enabled, CheckOnClick = true };
