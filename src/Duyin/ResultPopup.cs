@@ -9,6 +9,7 @@ namespace Duyin;
 internal sealed class ResultPopup : Form
 {
     private const int CS_DROPSHADOW = 0x00020000;
+    private const int WS_EX_NOACTIVATE = 0x08000000;
     private const int VK_LBUTTON = 0x01;
     private const int VK_RBUTTON = 0x02;
     private const int WM_GETMINMAXINFO = 0x0024;
@@ -19,9 +20,16 @@ internal sealed class ResultPopup : Form
     private readonly Font? _annotationFont;
     private readonly System.Windows.Forms.Timer _outsideClickTimer;
     private readonly Color _borderColor;
+    private readonly bool _activate;
 
-    public ResultPopup(IReadOnlyList<DisplayBlock> blocks, AppSettings.PopupSettings settings, ToneColors colors)
+    /// <param name="activate">
+    /// true なら表示時にフォーカスを取る（Esc で閉じる・Ctrl+C で注音をコピーできる）。
+    /// false ならフォーカスを取らず、元のウィンドウでの作業を妨げない（閉じるのは呼び出し側や外側のクリック）。
+    /// </param>
+    public ResultPopup(IReadOnlyList<DisplayBlock> blocks, AppSettings.PopupSettings settings, ToneColors colors,
+                       bool activate = true)
     {
+        _activate = activate;
         var defaults = new AppSettings.PopupSettings();
         var backColor = AppSettings.ParseColor(settings.BackColor, defaults.BackColor);
         _borderColor = AppSettings.ParseColor(settings.BorderColor, defaults.BorderColor);
@@ -116,11 +124,14 @@ internal sealed class ResultPopup : Form
         }
     }
 
+    protected override bool ShowWithoutActivation => !_activate;
+
     protected override CreateParams CreateParams
     {
         get
         {
             var cp = base.CreateParams;
+            if (!_activate) cp.ExStyle |= WS_EX_NOACTIVATE;
             cp.ClassStyle |= CS_DROPSHADOW;
             return cp;
         }
@@ -155,7 +166,7 @@ internal sealed class ResultPopup : Form
         if (y < area.Top) y = Math.Min(point.Y + SystemInformation.CursorSize.Height, area.Bottom - Height);
         Location = new Point(x, y);
         Show();
-        Activate();
+        if (_activate) Activate();
         _outsideClickTimer.Start();
     }
 

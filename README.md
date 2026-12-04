@@ -11,6 +11,10 @@
    - Esc、またはポップアップの外をクリックすると閉じます。
    - ポップアップ表示中に Ctrl+C を押すと、注音をテキストでコピーできます。
 
+トレイメニューの「Ctrl+C 1 回で表示」をオンにすると、**Ctrl+C 1 回**で表示します（中国語の文章をまとめて読むときなど）。
+このときポップアップはフォーカスを取らないので、元のアプリでそのまま作業を続けられます。
+次のキー入力（Ctrl+V など）やポップアップの外のクリックで閉じます。注音のコピーはできません。
+
 トレイアイコンの右クリックメニューで、一時的な無効化・Windows 起動時の自動実行（スタートアップ登録）・辞書ファイルの選択・設定ファイルの編集と再読み込み・終了ができます。
 トレイアイコンをダブルクリックしても、有効・無効を切り替えられます。無効にしている間は、アイコンが灰色になります。
 辞書が見つからない・読み込めないなど問題があるときは、アイコンの背景が赤橙色になります（アイコンにマウスを重ねると内容を確認できます）。
@@ -64,7 +68,8 @@
 ```jsonc
 {
   "dictionaryPath": null,          // 辞書ファイルのパス。null なら Duyin.exe のフォルダから自動検出
-  "enabled": true,                 // Ctrl+C 2 回押しの検出を有効にするか（メニューの「有効」と連動）
+  "enabled": true,                 // Ctrl+C の検出を有効にするか（メニューの「有効」と連動）
+  "trigger": "double",             // "double": Ctrl+C 2 回で表示、"single": 1 回で表示（メニューの「Ctrl+C 1 回で表示」と連動）
   "doublePressIntervalMs": 500,    // 2 回押しとみなす間隔（ミリ秒）
   "clipboardWaitMs": 600,          // 2 回目のコピーでクリップボードが更新されるのを待つ最大時間（ミリ秒）
   "maxInputLength": 2000,          // 変換する最大文字数
@@ -124,7 +129,7 @@ DUYIN_DICT=path/to/dict_concised_2014_20260929.zip dotnet test
 | `src/Duyin.Core/ZhuyinConverter.cs` | 最長一致分割と注音への変換 |
 | `src/Duyin.Core/ZhuyinTone.cs` | 声調の判定と色分け用の分割 |
 | `src/Duyin.Core/DisplayBlock.cs` | ポップアップ表示用のブロック分割（元の漢字と注音の対応付け） |
-| `src/Duyin/DoubleCopyDetector.cs` | 低レベルキーボードフックによる Ctrl+C 2 回押しの検出 |
+| `src/Duyin/CopyDetector.cs` | 低レベルキーボードフックによる Ctrl+C（2 回押し・1 回）の検出 |
 | `src/Duyin/TrayContext.cs` | タスクトレイ常駐・クリップボード読み取り |
 | `src/Duyin/ResultPopup.cs` | 結果のポップアップ表示 |
 | `src/Duyin/ZhuyinView.cs` | 声調で色分けした注音の描画（指定フォントで GDI 描画） |

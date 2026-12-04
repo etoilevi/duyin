@@ -31,6 +31,18 @@ internal sealed class AppSettings
     /// <summary>Ctrl+C 2 回押しの検出を有効にするか（トレイメニューの「有効」）。</summary>
     public bool Enabled { get; set; } = true;
 
+    /// <summary>
+    /// 表示のきっかけ。"double" なら Ctrl+C 2 回押し、"single" なら Ctrl+C 1 回（トレイメニューの「Ctrl+C 1 回で表示」）。
+    /// 1 回のときはポップアップがフォーカスを取らず、次のキー入力やクリックで閉じる。
+    /// </summary>
+    public string Trigger { get; set; } = TriggerDouble;
+
+    public const string TriggerDouble = "double";
+    public const string TriggerSingle = "single";
+
+    [JsonIgnore]
+    public bool SinglePress => Trigger == TriggerSingle;
+
     /// <summary>Ctrl+C 2 回押しとみなす間隔（ミリ秒）。</summary>
     public int DoublePressIntervalMs { get; set; } = 500;
 
@@ -139,6 +151,7 @@ internal sealed class AppSettings
     private void Normalize()
     {
         if (string.IsNullOrWhiteSpace(DictionaryPath)) DictionaryPath = null;
+        Trigger = Trigger?.Trim().ToLowerInvariant() == TriggerSingle ? TriggerSingle : TriggerDouble;
         DoublePressIntervalMs = Math.Clamp(DoublePressIntervalMs, 100, 3000);
         ClipboardWaitMs = Math.Clamp(ClipboardWaitMs, 0, 5000);
         MaxInputLength = Math.Clamp(MaxInputLength, 1, 100_000);

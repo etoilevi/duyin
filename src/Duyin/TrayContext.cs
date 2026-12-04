@@ -5,7 +5,7 @@ using Duyin.Core;
 
 namespace Duyin;
 
-/// <summary>タスクトレイに常駐し、Ctrl+C 2 回押しで選択文字列の注音を表示する。</summary>
+/// <summary>タスクトレイに常駐し、Ctrl+C 2 回押し（設定により 1 回）で選択文字列の注音を表示する。</summary>
 internal sealed class TrayContext : ApplicationContext
 {
     // 有効時は青地に白、無効時は灰色地に薄い灰色（目立たないように）、エラー時は赤橙の地に白
@@ -18,7 +18,8 @@ internal sealed class TrayContext : ApplicationContext
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _enabledItem;
-    private readonly DoubleCopyDetector _detector;
+    private readonly ToolStripMenuItem _singlePressItem;
+    private readonly CopyDetector _detector;
     private readonly nint _hIcon;
     private readonly Icon _icon;
     private readonly nint _hDisabledIcon;
@@ -51,8 +52,22 @@ internal sealed class TrayContext : ApplicationContext
             _settings.Enabled = _enabledItem.Checked;
             _settings.Save();
         };
+        _detector = new CopyDetector { IntervalMs = _settings.DoublePressIntervalMs, SinglePress = _settings.SinglePress };
+        _detector.Triggered += OnCopyTriggered;
+        _detector.OtherKeyDown += () => _popup?.Close(); // 1 回押しのとき、次のキー入力でポップアップを閉じる
+
+        _singlePressItem = new ToolStripMenuItem("Ctrl+C 1 回で表示(&1)") { Checked = _settings.SinglePress, CheckOnClick = true };
+        _singlePressItem.CheckedChanged += (_, _) =>
+        {
+            _detector.SinglePress = _singlePressItem.Checked;
+            _popup?.Close(); // 表示方法が変わるので、開いているポップアップは閉じる
+            if (_settings.SinglePress == _singlePressItem.Checked) return;
+            _settings.Trigger = _singlePressItem.Checked ? AppSettings.TriggerSingle : AppSettings.TriggerDouble;
+            _settings.Save();
+        };
         var menu = new ContextMenuStrip();
         menu.Items.Add(_enabledItem);
+        menu.Items.Add(_singlePressItem);
         menu.Items.Add(CreateStartupMenuItem());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("辞書ファイルを選択(&D)...", null, (_, _) => SelectDictionaryFile());
@@ -76,9 +91,6 @@ internal sealed class TrayContext : ApplicationContext
         {
             if (e.Button == MouseButtons.Left) _enabledItem.Checked = !_enabledItem.Checked;
         };
-
-        _detector = new DoubleCopyDetector { IntervalMs = _settings.DoublePressIntervalMs };
-        _detector.DoubleCopy += OnDoubleCopy;
 
         string? path = DictionaryLocator.Find(_settings.DictionaryPath);
         if (path != null) StartLoading(path);
@@ -135,6 +147,7 @@ internal sealed class TrayContext : ApplicationContext
         _settings = AppSettings.Load();
         _detector.IntervalMs = _settings.DoublePressIntervalMs;
         _enabledItem.Checked = _settings.Enabled;
+        _singlePressItem.Checked = _settings.SinglePress;
 
         string? path = DictionaryLocator.Find(_settings.DictionaryPath);
         string? current = _loading ? _loadingDictionaryPath : _loadedDictionaryPath;
@@ -254,7 +267,9 @@ internal sealed class TrayContext : ApplicationContext
             + "・読みが複数ある語は、候補を「（Ａ／Ｂ）」の形で並べて表示します。\n"
             + "・ポップアップは Esc キーまたは外側のクリックで閉じます。"
             + "ポップアップ上で Ctrl+C を押すと、注音をコピーできます。\n"
-            + "・トレイアイコンをダブルクリックすると、有効と無効を切り替えられます。\n\n"
+            + "・トレイアイコンをダブルクリックすると、有効と無効を切り替えられます。\n"
+            + "・トレイメニューの「Ctrl+C 1 回で表示」をオンにすると、Ctrl+C 1 回で表示します。"
+            + "このときポップアップはフォーカスを取らず、次のキー入力やクリックで閉じます。\n\n"
             + "【辞書について】\n"
             + "読みは中華民國教育部《國語辭典簡編本》のデータに基づいています。"
             + "「一」「不」の変調は反映せず、辞書の表記どおりに表示します。\n"
@@ -262,24 +277,24 @@ internal sealed class TrayContext : ApplicationContext
             "Duyin について", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
-    // ---- Ctrl+C 2 回押し ----
+    // ---- Ctrl+C の検出 ----
 
-    /// <param name="sequenceAtFirst">1 回目の Ctrl+C を押した時点（コピー前）のクリップボードのシーケンス番号。</param>
-    /// <param name="sequenceAtSecond">2 回目の Ctrl+C を押した時点（コピー前）のクリップボードのシーケンス番号。</param>
-    private async void OnDoubleCopy(uint sequenceAtFirst, uint sequenceAtSecond)
+    /// <param name="sequenceAtFirst">最初の Ctrl+C を押した時点（コピー前）のクリップボードのシーケンス番号。</param>
+    /// <param name="sequenceAtSecond">最後の Ctrl+C を押した時点（コピー前）のクリップボードのシーケンス番号（1 回押しでは同じ値）。</param>
+    private async void OnCopyTriggered(uint sequenceAtFirst, uint sequenceAtSecond)
     {
         if (!_enabledItem.Checked || _busy) return;
         _busy = true;
         try
         {
-            // 2 回目のコピーでクリップボードが更新されるのを待つ（更新されなくても 1 回目の内容で処理する）
+            // 最後のコピーでクリップボードが更新されるのを待つ（2 回押しでは、更新されなくても 1 回目の内容で処理する）
             var sw = Stopwatch.StartNew();
             while (NativeMethods.GetClipboardSequenceNumber() == sequenceAtSecond && sw.ElapsedMilliseconds < _settings.ClipboardWaitMs)
             {
                 await Task.Delay(30);
             }
 
-            // 1 回目の時点から一度も更新されていなければ、何もコピーされていない
+            // 最初の Ctrl+C の時点から一度も更新されていなければ、何もコピーされていない
             // （ターミナルでの Ctrl+C など）。古いクリップボードの内容は表示しない
             if (NativeMethods.GetClipboardSequenceNumber() == sequenceAtFirst) return;
 
@@ -290,6 +305,7 @@ internal sealed class TrayContext : ApplicationContext
 
             if (_converter == null)
             {
+                if (_settings.SinglePress) return; // 普段のコピーのたびに通知しない
                 _notifyIcon.ShowBalloonTip(3000, "Duyin",
                     _loading ? "辞書を読み込み中です。しばらくお待ちください。" : "辞書が設定されていません。",
                     ToolTipIcon.Info);
@@ -326,11 +342,16 @@ internal sealed class TrayContext : ApplicationContext
     private void ShowPopup(IReadOnlyList<DisplayBlock> blocks)
     {
         if (_popup is { IsDisposed: false }) _popup.Close();
-        _popup = new ResultPopup(blocks, _settings.Popup, ToneColors.FromSettings(_settings.ToneColors));
+        // 1 回押しのときは、作業の邪魔をしないようフォーカスを取らない
+        bool activate = !_settings.SinglePress;
+        _popup = new ResultPopup(blocks, _settings.Popup, ToneColors.FromSettings(_settings.ToneColors), activate);
+        _detector.ReportKeyDown = !activate;
         _popup.FormClosed += (s, _) =>
         {
             // モードレスのフォームは Close で破棄される
-            if (ReferenceEquals(_popup, s)) _popup = null;
+            if (!ReferenceEquals(_popup, s)) return;
+            _popup = null;
+            _detector.ReportKeyDown = false;
         };
         _popup.ShowNear(Cursor.Position);
     }
