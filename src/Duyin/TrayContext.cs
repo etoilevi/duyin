@@ -8,11 +8,13 @@ namespace Duyin;
 /// <summary>タスクトレイに常駐し、Ctrl+C 2 回押し（設定により 1 回）で選択文字列の注音を表示する。</summary>
 internal sealed class TrayContext : ApplicationContext
 {
-    // 有効時は青地に白、無効時は灰色地に薄い灰色（目立たないように）、エラー時は赤橙の地に白
+    // 有効時は青地に白（Ctrl+C 1 回モードでは青緑の地に白）、無効時は灰色地に薄い灰色（目立たないように）、
+    // エラー時は赤橙の地に白
     private static readonly Color IconBackColor = Color.FromArgb(0x15, 0x65, 0xC0);
     private static readonly Color IconForeColor = Color.White;
     private static readonly Color DisabledIconBackColor = Color.FromArgb(0x8A, 0x8A, 0x8A);
     private static readonly Color DisabledIconForeColor = Color.FromArgb(0xD6, 0xD6, 0xD6);
+    private static readonly Color SinglePressIconBackColor = Color.FromArgb(0x00, 0x79, 0x6B);
     private static readonly Color ErrorIconBackColor = Color.FromArgb(0xE6, 0x4A, 0x19);
     private static readonly Color ErrorIconForeColor = Color.White;
 
@@ -24,6 +26,8 @@ internal sealed class TrayContext : ApplicationContext
     private readonly Icon _icon;
     private readonly nint _hDisabledIcon;
     private readonly Icon _disabledIcon;
+    private readonly nint _hSinglePressIcon;
+    private readonly Icon _singlePressIcon;
     private readonly nint _hErrorIcon;
     private readonly Icon _errorIcon;
 
@@ -42,6 +46,7 @@ internal sealed class TrayContext : ApplicationContext
         _settings = AppSettings.Load();
         (_icon, _hIcon) = CreateTrayIcon(IconBackColor, IconForeColor);
         (_disabledIcon, _hDisabledIcon) = CreateTrayIcon(DisabledIconBackColor, DisabledIconForeColor);
+        (_singlePressIcon, _hSinglePressIcon) = CreateTrayIcon(SinglePressIconBackColor, IconForeColor);
         (_errorIcon, _hErrorIcon) = CreateTrayIcon(ErrorIconBackColor, ErrorIconForeColor);
 
         _enabledItem = new ToolStripMenuItem("有効(&E)") { Checked = _settings.Enabled, CheckOnClick = true };
@@ -61,6 +66,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             _detector.SinglePress = _singlePressItem.Checked;
             _popup?.Close(); // 表示方法が変わるので、開いているポップアップは閉じる
+            UpdateIcon();
             if (_settings.SinglePress == _singlePressItem.Checked) return;
             _settings.Trigger = _singlePressItem.Checked ? AppSettings.TriggerSingle : AppSettings.TriggerDouble;
             _settings.Save();
@@ -368,14 +374,21 @@ internal sealed class TrayContext : ApplicationContext
         NativeMethods.DestroyIcon(_hIcon);
         _disabledIcon.Dispose();
         NativeMethods.DestroyIcon(_hDisabledIcon);
+        _singlePressIcon.Dispose();
+        NativeMethods.DestroyIcon(_hSinglePressIcon);
         _errorIcon.Dispose();
         NativeMethods.DestroyIcon(_hErrorIcon);
         base.ExitThreadCore();
     }
 
     /// <summary>状態に合わせてトレイアイコンを切り替える。エラーは有効・無効より優先して示す。</summary>
-    private void UpdateIcon() =>
-        _notifyIcon.Icon = _hasError ? _errorIcon : _enabledItem.Checked ? _icon : _disabledIcon;
+    private void UpdateIcon()
+    {
+        _notifyIcon.Icon = _hasError ? _errorIcon
+            : !_enabledItem.Checked ? _disabledIcon
+            : _singlePressItem.Checked ? _singlePressIcon
+            : _icon;
+    }
 
     /// <summary>トレイ用アイコン（角丸の背景に「讀」）を描画する。表示倍率に合わせた大きさで作る。</summary>
     private static (Icon Icon, nint Handle) CreateTrayIcon(Color backColor, Color foreColor)
